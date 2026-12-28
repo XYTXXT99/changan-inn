@@ -46,9 +46,28 @@ const Game=(()=>{
   }
   Story.next(s);
  }
+ // Use different silhouettes when possible. Respect every recorded family, including
+ // the two adult children whose starting looks were already inherited in Life.create.
+ // Does not reroll the simulation or run on loaded games.
+ function varyPortraits(s){
+   const seen=new Map(),shape=p=>p.sex+'-'+(p.genes.hair+(p.genes.fringe<3?0:6));
+   const reserve=p=>seen.set(shape(p),(seen.get(shape(p))||0)+1);
+   const fixed=p=>p.id===0||p.children.length||p.parents.length;
+   s.people.filter(fixed).forEach(reserve);
+   for(const p of s.people.filter(p=>!fixed(p))){
+     const g=p.genes,orig=g.hair+(g.fringe<3?0:6);
+     let best=orig,min=99;
+     for(let j=0;j<12;j++){
+       const code=(orig+j*(g.skin%2?5:7))%12;
+       const score=seen.get(p.sex+'-'+code)||0;
+       if(score<min){min=score;best=code}
+     }
+     g.hair=best%6;g.fringe=g.fringe%3+(best>=6?3:0);reserve(p)
+   }
+ }
  function start(seed,name,sex,genes,inn){
   let s=Life.create(seed,name,sex);
-  s.people[0].genes={...genes};
+  s.people[0].genes={...genes};varyPortraits(s);
   Object.assign(s,{format:1,origin:seed,inn,guestsSeen:0,visitors:{},stars:[],menu:0,daily:[],rep:5,food:[0],rooms:['听雨房','东厢','西厢'].map((name,i)=>({name,level:i===2?0:1,base:[36,28,40][i],guest:null,book:[]})),flags:{},opening:240});
   checkin(s); return s;
  }

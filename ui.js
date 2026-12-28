@@ -2,7 +2,7 @@
 (()=>{
 const $=s=>document.querySelector(s), root=$('#root'), layer=$('#layer'), L=Life,G=Game;
 let s, view='home',filter='全城',feed='全部',slot=1,slots=[],draft,setup=false,stack=[],noticeHandle,turn=false,peopleQuery='',batch=36;
-let m={}; // ephemeral UI state
+let m={},large=true,locks=new Set(),historyFaces=[]; // ephemeral UI state
 const esc=t=>String(t??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
 const n=id=>esc(s.people[id]?.name||'无名客'), age=p=>L.age(s,p),value=v=>(v>0?'+':'')+v;
 const icons={
@@ -29,15 +29,50 @@ const numline=(l,r)=>'<div class="row ledger"><span>'+l+'</span><b>'+r+'</b></di
 const label=(x,c='')=>'<em class="tag '+c+'">'+x+'</em>';
 const genes={face:'脸型',skin:'肤色',eye:'眼型',iris:'瞳色',brow:'眉形',nose:'鼻型',lip:'唇形',hair:'发式',fringe:'额发',hairColor:'发色',orn:'发饰',robe:'衣式',cloth:'衣色'};
 const gKeys=Object.keys(genes),groups=[gKeys.slice(0,4),gKeys.slice(4,7),gKeys.slice(7,11),gKeys.slice(11)];
-let picCache=new Map();
+// A single queue serves the gallery, family sheet and editor. Paint the visible
+// portraits first so large family trees don't hold up the next touch.
+const picCache=new Map(),waiting=new Map();
+let scheduled=false,artState=0;
+const cacheURL=(key,u)=>{
+ if(picCache.size>=96){let k=picCache.keys().next().value;URL.revokeObjectURL(picCache.get(k));picCache.delete(k)}
+ picCache.set(key,u);
+};
+function scheduleArt(){
+ if(scheduled||!artState||!waiting.size)return;
+ scheduled=true;
+ requestAnimationFrame(()=>{
+  scheduled=false;
+  const since=performance.now(),ims=[...document.querySelectorAll('img[data-ink]')];
+  const pending=new Set(ims.map(x=>x.dataset.ink));
+  for(const k of waiting.keys())if(!pending.has(k))waiting.delete(k);
+  if(!ims.length)return;
+  const vh=innerHeight;
+  const list=ims.sort((a,b)=>{let rank=el=>{let y=el.getBoundingClientRect().top;return(el.closest('.sheet')?-vh:0)+Math.max(0,y,-y-100)};return rank(a)-rank(b)});
+  for(const img of list){
+    const key=img.dataset.ink,task=waiting.get(key);
+    if(!task)continue;
+    let [p,years]=task,url;
+    try{url=artState===1&&InkPortrait.render(p,years)}catch{}
+    if(!url)url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(Portrait(p,years));
+    if(url.startsWith('data:image/jpeg;base64,')){
+      const jpg=atob(url.slice(23)),bytes=new Uint8Array(jpg.length);
+      for(let j=0;j<jpg.length;j++)bytes[j]=jpg.charCodeAt(j);
+      url=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}))
+    }
+    cacheURL(key,url);waiting.delete(key);
+    for(const item of ims)if(item.dataset.ink===key){item.src=url;item.removeAttribute('data-ink')}
+    if(performance.now()-since>10)break;
+  }
+  scheduleArt()
+ });
+}
 function portrait(p,years,w=52,cl=''){
- const key=[p.sex,years,...gKeys.map(k=>p.genes[k])].join(':');
- if(!picCache.has(key)){
-  if(picCache.size>196){const [k,u]=picCache.entries().next().value;URL.revokeObjectURL(u);picCache.delete(k)}
-  const svg=Portrait(p,years);
-  picCache.set(key,URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'})))
- }
- return '<img alt="" width="'+w+'" height="'+w+'" class="face '+cl+'" src="'+picCache.get(key)+'">';
+ const ageKey=years<4?1:years<13?7:years<18?15:years<44?24:years<56?44:years<70?60:71;
+ const key=[p.sex==='男'?'m':'f',ageKey,...gKeys.map(k=>p.genes[k])].join('-');
+ const src=picCache.get(key);
+ if(!src){waiting.set(key,[{sex:p.sex,genes:{...p.genes}},years]);scheduleArt()}
+ const attr=src?'src="'+src+'"':'data-ink="'+key+'"';
+ return '<img alt="" width="'+w+'" height="'+w+'" class="face '+cl+'" '+attr+'>';
 }
 const face=(id,w,cl)=>portrait(s.people[id],age(s.people[id]),w,cl);
 const pname=i=>b('p:'+i,n(i),'who');
@@ -52,7 +87,14 @@ const shades={
  iris:['b5783f','686f99','d26b40','63422b','538470','a36783'],
  cloth:['7b906a','a44037','628993','49506b','d89641','957191']
 };
-function swatch(k,i){return shades[k]?'<i class="color" style="background:#'+shades[k][i]+'"></i>':i+1}
+const namesFor=(k,sex)=>({
+ face:'鹅蛋 长卵 圆润 瓜子 方颐 秀长',skin:'杏仁 冷瓷 柔杏 麦芽 桃花 蜜糖',eye:'杏眼 凤眼 柳叶 猫眼 眯月 秋水',iris:'琥珀 雾蓝 赭石 茶褐 碧玉 紫棠',
+ brow:'弯月 远山 柳叶 剑眉 平眉 流星',nose:'清秀 小巧 直挺 玲珑 高鼻 温润',lip:'浅笑 静默 樱唇 明笑 含笑 微启',
+ hair:sex==='男'?'木簪 高髻 长尾 冠帽 半束 束带':'云髻 马尾 垂发 双鬟 高髻 侧绾',
+ fringe:'清额 左拂 右拂 轻绾 左分 右分',hairColor:'乌棕 墨黑 栗色 玫棕 乌紫 青丝',orn:'素妆 花钿 垂珠 碧簪 簪花 流苏',
+ robe:sex==='男'?'儒衫 披巾 护肩 官袍 绣领 短褂':'交领 斗篷 花衫 锦衣 团花 宫装',cloth:'竹青 丹砂 湖蓝 靛青 金桂 丁香'
+})[k].split(' ');
+function swatch(k,i){return shades[k]?'<i class="color" style="background:#'+shades[k][i]+'"></i>':namesFor(k,draft.sex)[i]}
 async function save(){
  s.stamp=Date.now();const k=slot;slots[k]=s;
  try{if(!await Store.access(k,s))throw Error()}catch{toast('未能写入本机存档，请先在掌柜菜单导出备份。',4500)}
@@ -88,17 +130,17 @@ function chooseSlot(){
 }
 function edit(id){
  close();setup=true;view='setup';slot=id;
- draft={name:'沈小满',inn:'归燕客栈',sex:'女',genes:Object.fromEntries(gKeys.map(k=>[k,0])),seed:rand(),tab:0};
+ locks.clear();historyFaces=[];draft={name:'沈小满',inn:'归燕客栈',sex:'女',genes:Object.fromEntries(gKeys.map(k=>[k,0])),seed:rand(),tab:0};
  creator()
 }
 function creator(){
  let d=draft;
- root.innerHTML='<div class="setup"><div class="row top">'+b('title',icon('back'),'square',false,'回封面')+'<h2>初到长安</h2>'+b('help',icon('help'),'square',false,'怎么玩')+'</div><div class="createScroll"><div class="mirror"><div class="seal">掌<br>柜</div>'+portrait(d,24,166,'mirrorface')+b('dice',icon('dice',20)+' 换相貌','shuffle')+'</div>'+
+ root.innerHTML='<div class="setup"><div class="row top">'+b('title',icon('back'),'square',false,'回封面')+'<h2>初到长安</h2>'+b('help',icon('help'),'square',false,'怎么玩')+'</div><div class="createScroll"><div class="mirror"><div class="seal">掌<br>柜</div>'+b('tryOn',portrait(d,24,219,'mirrorface'),'look',false,'放大掌柜小像')+b('undo','↶ 上一张','shuffle undo',!historyFaces.length)+b('dice',icon('dice',18)+' 换相貌','shuffle')+'</div>'+
  '<div class="form"><div class="row entry"><input id="name" aria-label="掌柜姓名" maxlength="5" value="'+esc(d.name)+'" placeholder="掌柜姓名"><span class="segments">'+['女','男'].map(v=>b('sex:'+v,v,v===d.sex?'on':'')).join('')+'</span></div>'+
  '<label class="entry row">店名<input id="inn" aria-label="店名" maxlength="8" value="'+esc(d.inn)+'"></label>'+
  '<div class="pills">'+['眉目','五官','发式','衣裳'].map((v,i)=>b('gt:'+i,v,d.tab===i?'picked':'')).join('')+'</div>'+
- groups[d.tab].map(k=>'<div class="gene"><b>'+genes[k]+'</b><div>'+[0,1,2,3,4,5].map(i=>b('gene:'+k+':'+i,swatch(k,i),d.genes[k]===i?'picked':'',false,genes[k]+(i+1))).join('')+'</div></div>').join('')+
- '<label class="row seed">世界编号 · 相同编号可重游<input id="seed" type="text" inputmode="numeric" aria-label="世界编号" maxlength="10" value="'+d.seed+'"></label></div></div><div class="footcreate">'+b('begin','挂起招牌，今日开张','big fill')+'</div></div>';
+ groups[d.tab].map(k=>'<div class="gene">'+b('lock:'+k,genes[k]+'<i>'+(locks.has(k)?'◆':'◇')+'</i>',locks.has(k)?'locked':'',false,(locks.has(k)?'解锁':'锁定')+genes[k])+'<div>'+[0,1,2,3,4,5].map(i=>b('gene:'+k+':'+i,swatch(k,i),d.genes[k]===i?'picked':'',false,genes[k]+namesFor(k,d.sex)[i])).join('')+'</div></div>').join('')+
+ '<div class="lockhint">轻点 ◇ 锁住喜欢的部分，再换相貌</div><label class="row seed">世界编号 · 可重游<input id="seed" type="text" inputmode="numeric" aria-label="世界编号" maxlength="10" value="'+d.seed+'"></label></div></div><div class="footcreate">'+b('begin','挂起招牌，今日开张','big fill')+'</div></div>';
 }
 function start(){
  let d=draft;slot=Number(slot);if(!d.name.trim()||!d.inn.trim())return toast('给掌柜和客栈取个名字吧');
@@ -119,12 +161,11 @@ function render(keep=false){
 }
 function home(){
  const e=s.event,individuals=e.ids.filter(i=>i>0&&s.people[i]).slice(0,2);
- const row=individuals.map(i=>b('p:'+i,face(i,50)+
- '<div><b>'+n(i)+' ›</b><small>'+esc(s.people[i].job)+'</small></div>','castrow')).join('');
+ const row=individuals.map(i=>b('p:'+i,face(i,109)+
+ '<div><b>'+n(i)+'</b><small>'+esc(s.people[i].job)+'</small></div>','castrow')).join('');
  const living=G.awake(s);
- return '<div class="lane"><div class="laneInfo">'+label('第 '+(s.day+1)+' 日　·　掌灯')+b('tab:rooms',living.length+' 间在住 '+icon('more',14))+'</div></div><div class="lobby">'+
+ return '<div class="lane"><div class="laneInfo">'+label('第 '+(s.day+1)+' 日　·　掌灯')+b('tab:rooms',living.length+' 间在住 '+icon('more',14))+'</div>'+(row?'<div class="actors">'+row+'</div>':'')+'</div><div class="lobby">'+
  '<div class="row eventtitle"><h2>'+esc(e.title)+'</h2>'+label(esc(e.tag),'red')+'</div>'+
- (row?'<div class="actors">'+row+'</div>':'')+
  (e.from?'<div class="cause">续 · '+esc(e.from)+'　'+(s.day-e.since)+' 日前的事</div>':'')+
  '<p class="tale">'+mentions(e.text,e.ids)+'</p>'+
  '<div class="choices">'+e.choices.map((c,i)=>action('choice:'+i,esc(c.label),c.cost>s.money?'钱不够 · '+c.cost+' 文':esc(c.hint),i?'pale':'fill',c.cost>s.money)).join('')+'</div>'+
@@ -166,9 +207,9 @@ function people(){
   return (filter==='关注'?s.stars.includes(i):filter==='故人'?!p.alive:p.alive&&(filter==='孩童'?age(p)<18:filter==='亲友'?!i||L.kin(s,0,i)||p.spouse===0||L.rel(s,i,0).trust>=30:filter==='未婚'?i&&age(p)>=18&&p.partner==null&&p.spouse==null&&!L.kin(s,0,i):true))&&(!peopleQuery||(p.name+p.job+p.trait).includes(peopleQuery));
  });
  if(filter==='孩童')all.sort((a,b)=>b.born-a.born);
- return '<div class="page">'+head('长安人物',b('search',peopleQuery?'清除「'+esc(peopleQuery)+'」':'寻人 · '+all.length+' 位','txt'))+
+ return '<div class="page">'+head('长安人物','<div class="right">'+b('grid',large?'三列':'大图','txt switcher')+b('search',peopleQuery?'清除「'+esc(peopleQuery)+'」':'寻人 · '+all.length+' 位','txt')+'</div>')+
  pills(['全城','关注','亲友','未婚','孩童','故人'],filter,'filter')+
- (all.length?'<div class="cards">'+all.slice(0,batch).map(p=>b('p:'+p.id,
+ (all.length?'<div class="cards '+(large?'large':'compact')+'">'+all.slice(0,batch).map(p=>b('p:'+p.id,
  face(p.id,100)+(s.stars.includes(p.id)?'<i>'+icon('star',17)+'</i>':'')+'<b>'+n(p.id)+'</b><small>'+esc(p.job)+' · '+age(p)+'岁</small><small class="golden">'+L.status(s,p.id)+'</small>','person')).join('')+'</div>':
  paper(para(filter==='孩童'?'还没有小孩子。去大堂过些日子，再回来瞧瞧。':filter==='关注'?'点人物小传右上角的星，就可以在这里找到他们。':'这一页还没有人。')))+
  (all.length>batch?action('more','再翻一页','','pale'):'')+'</div>'
@@ -202,7 +243,7 @@ function adoption(id){
 }
 function detail(id){
  const p=s.people[id],hero=s.people[0],status=L.status(s,id),star=s.stars.includes(id),r=id?L.rel(s,id,0):{},sp=s.people[p.spouse],due=p.due??sp?.due;
- let text='<div class="identity">'+b('genes:'+id,face(id,112),'',false,'细看相貌')+'<div><div class="row"><h2>'+n(id)+'</h2>'+b('star:'+id,icon('star',21),star?'star yes':'star',false,star?'取消关注':'关注')+'</div><div>'+label(status,'red')+' '+label(esc(p.trait))+'</div><p>'+p.sex+' · '+age(p)+' 岁 · '+esc(p.job)+'</p><small>'+esc(p.alive?(id===0||id===4?s.inn:p.place):'已故')+'　'+(id?p.money:s.money)+' 文</small></div></div>'+
+ let text='<div class="identity">'+b('closeup:'+id,face(id,146)+'<span>细看 ＋</span>','enlarge',false,'放大小像')+'<div><div class="row"><h2>'+n(id)+'</h2>'+b('star:'+id,icon('star',21),star?'star yes':'star',false,star?'取消关注':'关注')+'</div><div>'+label(status,'red')+' '+label(esc(p.trait))+'</div><p>'+p.sex+' · '+age(p)+' 岁 · '+esc(p.job)+'</p><small>'+esc(p.alive?(id===0||id===4?s.inn:p.place):'已故')+'　'+(id?p.money:s.money)+' 文</small></div></div>'+
  (p.alive?'<div class="cause">心愿 · '+esc(p.goal)+'</div>':'')+
  (due!=null?para('家里再过 '+(due-s.day)+' 日就要添人了。'):'')+
  (p.parents.length?action('genes:'+id,p.adopted?'一家人合影':'看看像谁',p.adopted?'收养':'双亲与遗传','pale'):link('genes:'+id,'细看相貌与衣饰 ›'));
@@ -225,7 +266,7 @@ function detail(id){
 }
 function likeness(id){
  const p=s.people[id],parents=p.parents,all=parents.length?[parents[0],id,parents[1]]:[id];
- const line=all.map(i=>b('p:'+i,face(i,parents.length?94:200)+'<b>'+n(i)+'</b><small>'+(i===id?age(p)+' 岁':L.kin(s,id,i))+'</small>','kin')).join('');
+ const line=all.map(i=>b('closeup:'+i,face(i,parents.length?105:262)+'<b>'+n(i)+'</b><small>'+(i===id?age(p)+' 岁':L.kin(s,id,i))+'</small>','kin')).join('');
  let text='<div class="duo family">'+line+'</div>';
  if(age(p)<18)text+=action('grow:'+id,'长大后会是什么模样','预览小像','pale');
  if(p.adopted)return ['一家人',text+para('这孩子由双亲收养，相貌独立生成。')];
@@ -233,7 +274,7 @@ function likeness(id){
  const table=gKeys.map(k=>{
    const v=p.genes[k],match=parents.filter(i=>s.people[i].genes[k]===v);
    const side=match.length===2?'双亲都有':match.length?n(match[0]):'';
-   return '<div class="geneLine"><span>'+genes[k]+'</span><div>'+[0,1,2,3,4,5].map(i=>'<i class="'+(i===v?'chosen':'')+'"></i>').join('')+'</div><b>'+side+(side?'':'第 '+(v+1)+' 式')+'</b></div>'
+   return '<div class="geneLine"><span>'+genes[k]+'</span><em>'+namesFor(k,p.sex)[v]+'</em><div>'+[0,1,2,3,4,5].map(i=>'<i class="'+(i===v?'chosen':'')+'"></i>').join('')+'</div><b>'+side+(side?'':'第 '+(v+1)+' 式')+'</b></div>'
  }).join('');
  return [parents.length?'看看像谁':'相貌与衣饰',text+paper(table)]
 }
@@ -242,14 +283,14 @@ function slotButton(i,cmd){
  return a?b(cmd+':'+i,portrait(a.people[0],L.age(a,a.people[0]),46)+'<div><b>第 '+i+' 册　'+esc(a.inn)+'</b><small>'+esc(a.people[0].name)+' · '+G.date(a.day,true)+'</small></div>'+label(s&&slot===i?'当前':cmd==='load'?'读档':'选取'),'slot'):action('edit:'+i,'第 '+i+' 册 · 空白','开新局','pale')
 }
 function saves(){
- return ['掌柜菜单',(s?'<div class="row">'+label('世界编号 '+s.origin)+label('第 '+(s.day+1)+' 日','red')+'</div>':'')+
+ return ['掌柜菜单 · 绘卷版',(s?'<div class="row">'+label('世界编号 '+s.origin)+label('第 '+(s.day+1)+' 日','red')+'</div>':'')+
  para('每次行动自动保存到当前浏览器。清除网站数据可能丢失进度，请定期导出。')+
  [1,2,3].map(i=>slotButton(i,'load')).join('')+
  (s?action('export','导出本册存档','保存文件','pale'):'')+action('import','从文件恢复存档','需空白册','pale')+
  action('help','玩法小笺','','pale')+(s?action('new','新开一局','重游长安')+action('title','回到封面','','ghost'):'')];
 }
 function help(){
- return ['玩法小笺',head('点一次，过一夜')+para('进大堂，读今晚的事，选一种做法就会打烊。点人名可以翻小传，再关掉小传继续选。退出游戏时，时间会停下。')+
+ return ['玩法小笺',head('梳妆与画像')+para('捏脸时点◇可以锁住一项，换相貌时保留它。上一张可以撤回。人情册可切换大图或三列，点进小传后再点画像即可放大。')+head('点一次，过一夜')+para('进大堂，读今晚的事，选一种做法就会打烊。点人名可以翻小传，再关掉小传继续选。退出游戏时，时间会停下。')+
  head('城里人也有自己的打算')+para('在「人情」点星关注，去「街谈」看近况。信任 15 可邀游，信任 40、倾慕 35 后，双方若都单身且没有婚约，就能成亲。成亲后在伴侣小传里商量添丁。')+
  head('去看看谁家的孩子')+para('大堂底部可托管 15 日。再到「人情 → 孩童」点进小传，看看孩子哪处像谁。孩子会长大，成年后也有自己的生活。')+
  head('让客栈热闹起来')+para('攒够 300 文可以修西厢。客房有空位时，可邀信任达到 5 的熟人小住。账房能学新菜，客房能翻旧住簿。')+
@@ -334,9 +375,16 @@ document.addEventListener('click',e=>{
   case 'export':return download();
   case 'import':return restore();
   case 'begin':return start();
-  case 'dice':case 'sex':case 'gt':case 'gene':{
+  case 'tryOn':return pop(()=>['掌柜小像','<div class="portraitPrint">'+portrait(draft,24,358)+'</div>'+action('back','继续梳妆','','pale')]);
+  case 'lock':case 'undo':case 'dice':case 'sex':case 'gt':case 'gene':{
    const y=$('.createScroll').scrollTop;
-   if(k==='dice')for(let x of gKeys)draft.genes[x]=rand()%6;
+   if(k==='lock'){locks.has(a)?locks.delete(a):locks.add(a);toast(genes[a]+(locks.has(a)?'已锁定，随机时会保留':'已解锁'),1100)}
+   if(k==='undo'&&historyFaces.length)Object.assign(draft,historyFaces.pop());
+   if(k==='dice'&&locks.size===13)return toast('已全部锁定，请先解锁喜欢变化的部位');
+   if(k==='dice'||k==='gene'||k==='sex'){
+    historyFaces.push({sex:draft.sex,genes:{...draft.genes}});if(historyFaces.length>25)historyFaces.shift()
+   }
+   if(k==='dice')for(let x of gKeys)if(!locks.has(x))draft.genes[x]=rand()%6;
    if(k==='sex')draft.sex=a;
    if(k==='gt')draft.tab=i;
    if(k==='gene')draft.genes[a]=+t;
@@ -352,7 +400,9 @@ document.addEventListener('click',e=>{
   case 'skip':return pop(skipMenu);
   case 'pass':return pass(i);
   case 'babies':filter='孩童';peopleQuery='';return toTab('people');
+  case 'grid':large=!large;return render();
   case 'p':return pop(()=>detail(i));
+  case 'closeup':return pop(()=>['长安小像','<div class="portraitPrint">'+face(i,358)+'<h2>'+n(i)+'</h2><small>'+esc(s.people[i].job)+' · '+age(s.people[i])+' 岁 · '+esc(s.people[i].trait)+'</small></div>'+action('genes:'+i,s.people[i].parents.length?'与双亲对照':'看相貌与衣饰','','pale')]);
   case 'genes':return pop(()=>likeness(i));
   case 'grow':return pop(()=>['成长小像',head(n(i))+'<div class="stages">'+[1,7,15,24].map(y=>'<div>'+portrait(s.people[i],y,133)+'<b>'+y+' 岁</b></div>').join('')+'</div>'+para('照着现在的相貌画了四幅小像。预览不会推进日子。')+action('back','再看看双亲','','pale')]);
   case 'star':s.stars=s.stars.includes(i)?s.stars.filter(x=>x!==i):s.stars.concat(i);save();refresh();return toast(s.stars.includes(i)?'已加入关注':'已取消关注');
@@ -380,8 +430,10 @@ document.addEventListener('click',e=>{
  }
 });
 (async()=>{
+ const painting=window.InkPortrait?.init();
  await Store.init();for(let i=1;i<=3;i++){try{slots[i]=await Store.access(i)}catch{}}
  title();
+ Promise.resolve(painting).then(ok=>{artState=ok?1:-1;scheduleArt()});
  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
 })();

@@ -1,7 +1,7 @@
 'use strict';
 const prefix='changan-inn-app-';
-const version=prefix+'v1.0.0';
-const assets=['./','index.html','style.css','game.js','ui.js','portrait.js','life.js','story.js','inn.webp','icon.svg','touch.png','site.webmanifest'];
+const version=prefix+'v1.1.0';
+const assets=['./','index.html','style.css','silk.css','interiors.css','paint.js','ladies.webp','gents.webp','jade.webp','lotus.webp','ages.webp','rooms.webp','books.webp','news.webp','game.js','ui.js','portrait.js','life.js','story.js','inn.webp','icon.svg','touch.png','site.webmanifest'];
 const allowed=new Set(assets.map(x=>new URL(x,self.registration.scope).href));
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(version);

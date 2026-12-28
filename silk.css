@@ -1,0 +1,148 @@
+/* 长安 · 绘卷版 */
+:root{--pine:#234941;--sea:#2b5648;--dim:#745e48;--paper:#f8efdd;--rust:#9d3924;--line:#d9c09b}
+body{background:#1c332c}
+#root,.sheet{background-color:#f7efde}
+.game:before{content:'';position:absolute;pointer-events:none;inset:0;box-shadow:inset 0 0 32px #97622614;z-index:1}
+#root img.face,.sheet img.face{display:block;background:radial-gradient(ellipse at 53% 36%,#fff7eb,#f4dfc0);object-fit:cover}
+.face[data-ink]{opacity:.48}
+.top,header,nav{background:radial-gradient(ellipse at 46% 100%,#ffffff0a,transparent 85%),linear-gradient(110deg,#14372f,#264e42 62%,#183e36)}
+header{padding-right:8px}header:after,.top:after,nav:before{content:'';position:absolute;bottom:3px;left:0;right:0;height:1px;background:#dfb3705c;pointer-events:none}
+nav:before{top:3px}
+header .face{outline-offset:1px}
+.headtext b{font-size:18px;color:#fff4d0}
+nav button{letter-spacing:.1em}
+nav button svg{stroke-width:1.5}
+nav button.active{background:radial-gradient(ellipse at center,#e9be7440,transparent 76%);color:#ffda9b}
+nav .active:before{width:4px;height:4px;top:1px;transform:rotate(45deg)}
+.big,.action{border-radius:5px}
+.fill,.rust{outline:1px solid #e7c38a55;outline-offset:-4px}
+.fill{background:linear-gradient(110deg,#244f43,#28584b 46%,#1c433c)}
+.footcreate .big:before,.footcreate .big:after,.front .gold:before,.front .gold:after{content:'✦';font-size:12px;font-weight:400;opacity:.66;padding:0 5px}
+.cover .art{background:linear-gradient(180deg,#0e2725e8 0%,#132f29db 12%,#16372f35 36%,transparent 54%,#0d26225c 63%,#0c2826f7 85%,#0a2320 100%),url(inn.webp) 55% 45%/auto 89% no-repeat}
+.frameline{outline:1px solid #f9db9f42;outline-offset:4px;inset:calc(17px + var(--top)) 17px calc(17px + var(--bot));border-radius:3px}
+.frameline:before,.frameline:after{content:'';position:absolute;left:-4px;top:-4px;width:6px;height:6px;transform:rotate(45deg);background:#e3bf84}
+.frameline:after{inset:auto -4px -4px auto}
+.mast{top:calc(11% + var(--top))}
+.front{bottom:calc(4.3% + var(--bot))}
+.frontlinks{color:#f4e0bc}
+.front .gold{background:linear-gradient(105deg,#c38648,#f9d798 20%,#ffe5af 53%,#edc788 85%,#deb474)}
+.mirror{
+ isolation:isolate;position:relative;padding:11px 0 14px;
+ background:linear-gradient(0deg,#ece1c7 0%,#fff3cf05 60%),url(news.webp) center 50%/cover;
+ border-bottom:1px solid #b8996b;
+}
+.mirror:before{content:'';position:absolute;inset:0;background:linear-gradient(107deg,#fff2dd94,#fffff124,#ffe2c591),linear-gradient(0deg,#fff3d088,transparent 50%);z-index:-1}
+.mirrorface{width:clamp(142px,min(56vw,26svh),253px);aspect-ratio:1;outline:1px solid #eed4a2;outline-offset:2px;border:2px solid #fcf1ce;box-shadow:0 0 0 4px #865f37,0 6px 23px #3f25034f;border-radius:50% 50% 10px 10px}
+.look{min-width:0}
+.mirror .seal{top:7%;left:6%;padding:6px 5px;font-size:16px;line-height:1.25;box-shadow:0 2px 8px #62371047}
+.shuffle{right:4%;bottom:5%;font-size:13px;box-shadow:0 2px 7px #54371a30;background:#264f44;color:#fff5d7;border:1px solid #cfb27c;padding:8px 12px;outline:1px solid #fff0b83d;outline-offset:-4px}
+.undo{left:4%;right:auto;color:#614129;background:#fff7e6}
+.undo:disabled{visibility:hidden}
+.form{padding:4px 5% 13px}
+.entry{min-height:41px;padding:5px 0}
+.entry #name{font-size:19px;letter-spacing:.06em}
+.entry input{font-size:16px}
+.segments button{padding:6px 17px}
+.form .pills{margin:10px 0}
+.pills{background:#eadcc0bf;border-radius:5px;border:1px solid #dcc6a3;padding:3px}
+.pills button{border-radius:4px}
+.form .pills button{font-size:15px;font-family:var(--serif);font-weight:600}
+.gene{margin:7px 0;gap:6px}
+.gene>button{flex:none;white-space:nowrap;font-size:14px;font-weight:600;gap:5px;color:#634a35;border:0;border-radius:0;background:none;min-width:50px;justify-content:flex-start}
+.gene>button i{color:#9a815e;font-size:11px}
+.gene>button.locked,.gene .locked i{color:var(--rust)}
+.gene>div{gap:4px}
+.gene>div button{min-height:39px;font-size:13px;border-radius:5px;border-color:#d8c3a3;white-space:nowrap}
+.gene>div .picked{outline:1px solid #ebc8838c;outline-offset:-4px}
+.gene>div button:has(.color){border:0;background:transparent!important}
+.gene .picked:has(.color){outline:0}
+.color{width:28px;height:28px;outline:1px solid #ad9268a1;outline-offset:2px}
+.gene .picked .color{outline:2px solid var(--pine);outline-offset:2px}
+.lockhint{font-size:12px;color:#8c6c4c;text-align:center;margin-top:7px}
+.seed{margin-top:6px}
+.seed input{padding:4px 6px}
+.footcreate{padding:9px 5% calc(11px + var(--bot));background:#f9f0de}
+/* 每晚场景和出场人同屏。 */
+.lane{position:relative;display:block;isolation:isolate;padding:0 5%;height:clamp(167px,28svh,255px);margin-bottom:33px;
+ background:linear-gradient(180deg,#26180f90,#20160008 39%,#23150778),url(inn.webp) 50% 68%/cover}
+.laneInfo{align-items:center;height:47px;padding-top:4px;color:#fff2cb;text-shadow:0 1px 3px #21180a}
+.laneInfo .tag,.laneInfo button{background:#271e17a1;border-color:#c9ac7780}
+.lane .actors{position:absolute;left:0;right:0;bottom:-31px;margin:0;padding:0;border:0;justify-content:center;gap:clamp(24px,9vw,44px)}
+.actors .castrow{padding:0;flex:0 1 auto;flex-direction:column;gap:0;position:relative}
+.actors .face{width:clamp(106px,min(35svw,19svh),168px);height:auto;aspect-ratio:1;outline:1px solid #f4dc9b;outline-offset:2px;border:2px solid #dfbc81;box-shadow:0 0 0 4px #77532d,0 4px 14px #30190773;border-radius:50% 50% 8px 8px}
+.actors .castrow div{display:flex;flex-direction:column;align-items:center;margin-top:-14px;z-index:1}
+.actors .castrow b{font:700 16px/1.55 var(--serif);letter-spacing:.09em;background:#285147;color:#fee6b5;border:1px solid #dfbe82;border-radius:5px;min-width:94px;padding:2px 14px;text-align:center;box-shadow:0 2px 4px #46341428}
+.actors .castrow b:before,.actors .castrow b:after{content:'·';color:#e4bc7e;margin:0 5px}
+.actors .castrow small{font-family:var(--serif);margin-top:4px;font-size:13px;color:#69482d;letter-spacing:.11em;line-height:1.3}
+.lobby{padding:16px 5% 9px}
+.lobby .eventtitle{justify-content:center;gap:10px}
+.eventtitle:before,.eventtitle:after,.portraitPrint h2:before,.portraitPrint h2:after{content:'';height:1px;background:linear-gradient(90deg,transparent,#c4995e);flex:1}
+.eventtitle:after,.portraitPrint h2:after{transform:rotate(180deg)}
+.eventtitle .tag{border:1px solid #ac533f;background:#a94731;color:#fff0d4;outline:1px solid #f9d8a3b3;outline-offset:-3px;letter-spacing:.1em;padding:3px 7px;transform:rotate(-3deg)}
+.tale{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC",sans-serif;line-height:1.83;font-size:16px;margin:9px 0 15px}
+.choices .pale{background:linear-gradient(90deg,#fcf4df,#fff9ec 60%,#f3e5cc);border-color:#cbb18c;box-shadow:inset 0 0 0 3px #fff8ec99,0 2px 3px #866d3a0d}
+.choices .action{padding:11px 15px;min-height:51px}
+.choices .action strong{display:flex;gap:10px;align-items:center}
+.choices .action strong:before{content:'';display:block;width:6px;height:6px;flex:none;transform:rotate(45deg);border:1px solid #b7874d;box-shadow:0 0 0 2px #be895a2b}
+.choices .fill strong:before{background:#f8da98;border-color:#ffe8a4}
+.choices .pale span{color:#815632}
+.util{margin:8px 0 3px}
+.util button{font-size:14px;min-height:40px}
+.tip{padding:7px 0 3px}
+/* 人物册和大幅小像 */
+#people .page{padding-top:10px}
+#people .page>.row{margin-bottom:4px}
+#people .pills{margin:6px 0 14px}
+.switcher{font-size:13px;margin-right:12px;gap:4px}
+.switcher:before{content:'';height:13px;width:14px;display:inline-block;background:linear-gradient(#254a41 43%,transparent 43% 57%,#254a41 57%);mask-image:linear-gradient(to right,#000 42%,transparent 42% 58%,#000 58%)}
+.cards{gap:11px 9px}
+.cards.large{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.person{position:relative;padding:3px 3px 8px;background:linear-gradient(#eed9b4,#fff6e4 70%,#f9eacf);border-radius:5px;border:1px solid #c5a377;box-shadow:0 2px 5px #86652e22,inset 0 0 0 2px #fff5db}
+.person .face{aspect-ratio:1;border:1px solid #cfae7a;border-radius:3px}
+.person b{letter-spacing:.08em}
+.person .golden{font-size:11px;line-height:1.4;color:var(--rust)}
+.person i{left:6px;top:5px;right:auto}
+.large .person b{font-size:18px;line-height:1.55}
+.large .person small{font-size:13px}
+.large .person .golden{position:absolute;top:9px;right:8px;font:600 12px/1.05 var(--serif);writing-mode:vertical-rl;letter-spacing:2px;border:1px solid #fff0ca;background:#ae4935e0;padding:5px 4px 4px;border-radius:2px;color:#fff4de;box-shadow:0 0 0 1px #a84c318c}
+.sheethead h2{letter-spacing:.15em}
+.sheethead{background:linear-gradient(90deg,#ebd6b288,#fff9ed66,#ebd6b288);box-shadow:inset 0 -3px 0 #c5975812}
+.sheet{border-radius:15px 15px 0 0}
+.identity{gap:17px}
+.identity h2{letter-spacing:.09em;font-size:24px}
+.enlarge{position:relative;width:42%;flex:none}
+.enlarge img.face{width:100%;height:auto;aspect-ratio:1;border-radius:6px;outline-offset:3px}
+.enlarge span{position:absolute;bottom:3px;right:3px;font-size:11px;letter-spacing:.07em;border-radius:3px;color:#fff2d3;background:#122d29b8;padding:2px 5px}
+.identity .tag{margin-right:3px}
+.identity p{margin:8px 0 4px}
+.identity .star{width:34px;flex:none}
+.actions .pale,.inside .pale{background:linear-gradient(#edf1e6,#e2e6d5);border-color:#bbc1a0}
+.favor{padding:7px 0;border-top:1px dashed var(--line)}
+.family{gap:11px}
+.family .kin{flex:1}
+.family .kin img.face,.stages img.face,.duo img.face{border-radius:8px;outline-offset:2px;aspect-ratio:1}
+.kin img.face{max-width:100%;object-fit:cover}
+.geneLine em{font-size:12px;color:#986c3c}
+.geneLine div{gap:6px}
+.geneLine i{width:9px;height:9px}
+.portraitPrint{position:relative;text-align:center;padding:6px 3px 12px}
+.portraitPrint .face{max-width:100%;width:100%;height:auto;aspect-ratio:1;border-radius:4px;outline:1px solid #b4854c;outline-offset:3px}
+.portraitPrint h2{margin:13px 0 4px;font-size:23px;letter-spacing:.13em;display:flex;align-items:center;gap:16px}
+@media(max-width:360px){
+ .gene{gap:4px}.gene>div{gap:3px}.gene>div button{font-size:11.5px}.gene>button{min-width:44px;font-size:13px;gap:3px}
+ .color{width:24px;height:24px}.form{padding-left:4%;padding-right:4%}
+ .identity{gap:12px}.identity h2{font-size:19px}.identity p{font-size:14px}.identity small{font-size:11.5px}
+ .actors .castrow b{font-size:15px;min-width:82px;padding:2px 8px}
+ .cards.large{gap:10px}.large .person .golden{font-size:11px;right:6px;top:6px}
+ .choices .action strong{gap:8px;font-size:15px}.choices .action{padding:9px 11px}
+ .geneLine i{width:8px;height:8px}.geneLine div{gap:4px}
+}
+@media(max-height:760px){
+ .lane{height:24svh;min-height:143px;margin-bottom:29px}.laneInfo{height:38px;padding-top:2px}.laneInfo button{min-height:29px}
+ .actors .face{width:clamp(87px,min(32svw,17svh),125px)}.actors .castrow small{font-size:12px}
+ .lobby{padding-top:13px}.eventtitle h2{font-size:21px}.tale{font-size:15.5px;line-height:1.7;margin:8px 0 10px}
+ .choices .action{min-height:46px;margin-top:7px}.util{margin-top:4px}.tip{font-size:11.5px}
+ .mirror{padding:10px 0}.mirrorface{width:clamp(125px,23svh,178px)}
+ .entry{min-height:36px;padding:4px 0}.form .pills{margin:7px 0}.gene{margin:4px 0}.gene>div button{min-height:35px}
+ .lockhint{margin-top:4px}.seed{margin:5px 0}
+}

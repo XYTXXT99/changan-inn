@@ -1,0 +1,264 @@
+/* 三幅小景随正文卷走。画幅随屏高收窄，留足下方的操作空间。 */
+#rooms { --scene:url("rooms.webp"); --wash:#e8ceac; }
+#news  { --scene:url("news.webp");  --wash:#c9d5c4; }
+#books { --scene:url("books.webp"); --wash:#e3c899; }
+
+:is(#rooms,#news,#books) .page {
+  --margin:clamp(12px,4.6vw,21px);
+  --dim:#695b48;
+  padding:0 var(--margin) 26px;
+  font-variant-numeric:tabular-nums;
+}
+:is(#rooms,#news,#books) .page::before {
+  content:"";
+  display:block;
+  margin:0 calc(0px - var(--margin)) 9px;
+  height:clamp(76px,min(33.33vw,14vh),150px);
+  height:clamp(76px,min(33.33vw,14svh),150px);
+  background:
+    linear-gradient(transparent 67%,#fff1cd18 86%,#f9eccd61),
+    var(--scene) center / cover no-repeat,
+    linear-gradient(135deg,var(--wash),#f8eaca 62%,var(--wash));
+  border-bottom:1px solid #b18e54;
+  box-shadow:0 2px #fff8e7,0 3px #cbaa6c80,0 5px 7px #91683410;
+}
+
+/* 朱印、金线与页题。印心是留白的四瓣花。 */
+:is(#rooms,#news,#books) .page > .row {
+  min-height:39px;
+  gap:10px;
+  margin:0 0 6px;
+}
+:is(#rooms,#news,#books) .page > .row h2 {
+  display:flex;
+  flex:1;
+  align-items:center;
+  gap:10px;
+  font-size:21px;
+  letter-spacing:.08em;
+}
+:is(#rooms,#news,#books) .page > .row h2::before {
+  content:"";
+  width:8px;
+  height:8px;
+  margin:0 4px;
+  transform:rotate(45deg);
+  border:1px solid #b88743;
+  box-shadow:inset 0 0 0 1px var(--paper);
+  background:#bd965b;
+}
+:is(#rooms,#news,#books) .page > .row:first-child h2 {
+  font-size:23px;
+  gap:9px;
+}
+:is(#rooms,#news,#books) .page > .row:first-child h2::before {
+  --petal:#ffefc5 0 2px,transparent 2.5px;
+  width:19px;
+  height:19px;
+  margin:0 0 0 1px;
+  transform:rotate(-5deg);
+  border:1px solid #a33c27;
+  border-radius:3px 4px 2px 4px;
+  box-shadow:inset 0 0 0 1px #f6cfa1;
+  background:
+    radial-gradient(circle at 50% 30%,var(--petal)),
+    radial-gradient(circle at 50% 70%,var(--petal)),
+    radial-gradient(circle at 30% 50%,var(--petal)),
+    radial-gradient(circle at 70% 50%,var(--petal)),#b24630;
+}
+:is(#rooms,#news,#books) .page > .row h2::after {
+  content:"";
+  flex:1;
+  height:5px;
+  background:
+    linear-gradient(45deg,transparent 25%,#be995a 26% 74%,transparent 75%) 0 50% / 5px 5px no-repeat,
+    linear-gradient(90deg,#c2a16b,#cfb47d59) center / 100% 1px no-repeat;
+}
+:is(#rooms,#news,#books) .page > .row > .tag {
+  padding:0;
+  background:none;
+  font-size:13px;
+  color:#62553f;
+}
+:is(#rooms,#news,#books) .txt { min-height:44px; color:#20574b; }
+:is(#rooms,#news,#books) button:focus-visible {
+  outline:2px solid var(--rust);
+  outline-offset:2px;
+}
+:is(#rooms,#books) .paper {
+  margin:6px 0 13px;
+  padding:11px clamp(11px,3.6vw,17px);
+  border-radius:8px;
+  border-color:#d3bd92;
+  background:
+    radial-gradient(ellipse at 10% 0,#f7eac57a,transparent 70%),#fffbf0ca;
+  box-shadow:0 2px 4px #7753220c,inset 0 0 0 3px #fffbed,inset 0 0 0 4px #dfc79361;
+}
+:is(#rooms,#books) .paper small {
+  font-size:13px;
+  line-height:1.55;
+}
+:is(#rooms,#books) .paper h2 { letter-spacing:.08em; }
+:is(#rooms,#books) .paper button:disabled {
+  color:#756d5d;
+  background:#efe9db;
+  border-color:#d9cfba;
+  box-shadow:none;
+  opacity:1;
+}
+
+/* 客房前三张房牌用同一款木刻底，后面的寄存物件保留素笺。 */
+#rooms .paper:nth-of-type(-n+3) > .row:first-child {
+  margin:-4px 0 0;
+  border-bottom:1px solid #dbc5999e;
+}
+#rooms .paper:nth-of-type(-n+3) h2 {
+  font-size:17px;
+  line-height:1.35;
+  letter-spacing:.1em;
+  color:#ffefc7;
+  padding:4px 13px;
+  border-radius:3px;
+  background:linear-gradient(107deg,#315e50,#1e493e);
+  box-shadow:inset 0 0 0 1px #224d41,inset 0 0 0 2px #e1bd786b;
+}
+#rooms .paper .txt { min-width:56px; }
+#rooms .room { padding:9px 0; }
+#rooms .castrow { gap:12px; flex:1; overflow-wrap:anywhere; }
+#rooms .castrow b { font-size:16px; }
+#rooms .castrow .face {
+  height:56px;
+  width:56px;
+  box-shadow:0 0 0 4px #f1e0bc80;
+}
+#rooms .room .tag {
+  font-size:13px;
+  padding:2px 0;
+  color:#8a4828;
+  background:none;
+}
+#rooms .action {
+  min-height:44px;
+  margin:1px 0;
+  padding:9px 13px;
+  border-radius:5px;
+}
+#rooms .action strong { font-size:15px; }
+#rooms .action span { opacity:1; font-size:13px; }
+#rooms .action:disabled span { color:inherit; }
+#rooms .paper > .tag { display:block; text-align:center; padding:6px; }
+#rooms .paper > .dim { margin:8px 0 10px; }
+#rooms .paper > .dim:last-child { margin-bottom:3px; }
+
+/* 街谈用连续的年月线串起小记，姓名可点，喜事另用朱印。 */
+#news .pills {
+  margin:6px 0 16px;
+  padding:3px;
+  gap:2px;
+  border:1px solid #d8c39c;
+  border-radius:7px;
+  background:#fffbeb96;
+}
+#news .pills button { min-height:42px; border-radius:4px; font-size:15px; }
+#news .pills .picked { box-shadow:inset 0 0 0 3px #234c41,inset 0 0 0 4px #ebce8b6b; }
+#news .timeline {
+  padding-left:18px;
+  margin-left:7px;
+  border-color:#c5a365;
+}
+#news article { padding-bottom:17px; }
+#news article::before {
+  width:8px;
+  height:8px;
+  left:-23px;
+  top:9px;
+  background:#b68846;
+  box-shadow:0 0 0 2px var(--paper),0 0 0 3px #c3a367;
+}
+#news .when { gap:10px; margin-bottom:5px; }
+#news .when::after {
+  content:"";
+  flex:1;
+  height:1px;
+  background:linear-gradient(90deg,#ceb48194,transparent);
+}
+#news .when small { font-size:13px; }
+#news .when .tag {
+  border:1px solid #8fad9c8c;
+  border-radius:3px;
+  padding:2px 7px;
+  font-size:13px;
+  letter-spacing:.06em;
+  line-height:1.5;
+  background:#dce7d9;
+}
+#news article p { line-height:1.85; font-size:15.5px; letter-spacing:.02em; }
+#news .who { line-height:1.3; color:#913724; }
+#news .pills + .dim { text-align:center; padding-top:15px; }
+:is(#news,#books) .tag.red {
+  border:1px solid #b64d36;
+  border-radius:3px;
+  background:#a5412c;
+  color:#fff0d5;
+  box-shadow:inset 0 0 0 1px #ffddab9e;
+  font-weight:500;
+}
+
+/* 账房。首册朱线分栏，净收单独着色，日簿保留较宽的日期列。 */
+#books .page > .row:first-child { margin-top:-3px; }
+#books .paper:first-of-type {
+  padding:6px;
+  background:
+    linear-gradient(to left,transparent 30%,#ae573d55 30%,#ae573d55 calc(30% + 1px),transparent calc(30% + 1px)),
+    #fffaebbf;
+}
+#books .ledger {
+  font-size:14px;
+  padding:9px 0;
+  border-bottom:1px solid #b9ac843d;
+}
+#books .ledger b { white-space:nowrap; font-size:15px; }
+#books .ledger:last-child { border:0; }
+#books .paper:first-of-type .ledger {
+  padding:8px 11px;
+  border-color:#bc906b4d;
+  font-size:15px;
+}
+#books .paper:first-of-type .ledger:nth-child(3) b { color:#994830; }
+#books .paper:first-of-type .ledger:last-child {
+  background:#dae5d5a6;
+  font-size:14px;
+  font-weight:600;
+}
+#books .paper:first-of-type .ledger:last-child b { font-size:18px; color:#1c493f; }
+#books .dish { padding:10px 1px 13px; }
+#books .dish:first-child { padding-top:2px; }
+#books .dish:last-child { padding-bottom:2px; }
+#books .dish .dim { margin:2px 0; }
+#books .dish .mini {
+  min-height:44px;
+  padding:8px 13px;
+  font-size:14px;
+  border-radius:5px;
+}
+#books .dish .red {
+  font:600 13px/1.5 var(--serif);
+  letter-spacing:.08em;
+  padding:4px 8px;
+  margin-right:2px;
+  transform:rotate(-3deg);
+}
+#books .dish small { color:#825126; }
+
+@media (max-width:365px) {
+  #rooms .castrow { gap:8px; }
+  #rooms .castrow .face { width:46px; height:46px; }
+  #rooms .room .tag, #rooms .castrow small { font-size:12px; }
+  #books .paper:first-of-type .ledger { padding:8px; font-size:14px; }
+  #news .timeline { padding-left:15px; }
+  #news article::before { left:-20px; }
+}
+@media (max-height:680px) {
+  :is(#rooms,#news,#books) .page::before { height:clamp(56px,12.5vh,84px); margin-bottom:6px; }
+  #rooms .room { padding:6px 0; }
+}
