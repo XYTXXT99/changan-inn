@@ -83,3 +83,27 @@
 .geneLine div{gap:4px}
 .geneLine i{width:8px;height:8px}
 @media(max-width:366px){.geneLine div{gap:3px}.geneLine i{width:6px;height:6px}}
+
+/* 初到长安 */
+.gene.count10>div{grid-template-columns:repeat(5,minmax(0,1fr))}
+.gene.count9>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+.gene.count10>div button,.gene.count9>div button{min-width:0;min-height:35px}
+@media(max-width:355px){.gene.count10>div button{font-size:12px}.gene.eight>div{gap:3px}}
+#home .lane.arrival{height:clamp(162px,32svh,306px);margin-bottom:0;background-position:50% 53%}
+.arrival:after{content:'';position:absolute;inset:45% 0 0;pointer-events:none;z-index:-1;background:linear-gradient(transparent,#201507ae)}
+.first-light{position:absolute;inset:auto 5% 10%;color:#fff3ce;text-align:center;font:600 13px/1.6 var(--serif);letter-spacing:.16em;text-shadow:0 1px 6px #160903}
+.first-light b{display:block;color:#fff5d4;letter-spacing:.18em;font:700 clamp(24px,7vw,33px)/1.46 var(--serif)}
+.first-light span:before,.first-light span:after{content:'';height:1px;background:#eac283b0;display:inline-block;width:30px;vertical-align:middle;margin:0 10px}
+.alone{text-align:center;padding:clamp(22px,7svh,63px) 6% 24px;margin-top:14px;background:#fff7e5a1;border:1px solid #caae7e;border-radius:7px;outline:1px solid #ddc89a;outline-offset:-6px}
+.alone .emptybook{color:var(--pine);border:1px solid #ba9555;border-radius:50%;background:#dec17e2b;margin:0 auto 20px;display:grid;place-items:center;width:78px;height:78px}
+.alone h2{font-size:20px}.alone .dim{font-size:14px;line-height:2}.alone>.txt{margin:10px auto}
+.met-portrait{text-align:center}.met-portrait .face{border:2px solid #b5975f;border-radius:50% 50% 8px 8px;box-shadow:0 0 0 3px #f3e4be}
+.met-portrait h2{margin:10px 0 6px}
+.met-link,.met-card,.contacts,.since{display:flex;align-items:center;width:100%;color:var(--pine);gap:8px}
+.met-link,.since{font-size:13px;min-height:38px;justify-content:center;margin:6px 0;background:#b6844014;border-block:1px solid #936c3733}
+.met-link{font-weight:600}.since>.txt{color:var(--rust);font-size:13px;min-height:36px}
+.met-card{margin:9px 0;text-align:left;border:1px solid #caaf7f;padding:10px 11px;border-radius:6px;background:#fff9eb88;gap:12px}
+.met-card>span{flex:1}.met-card>svg{flex:none}.met-card em{font:500 12px/1.5 var(--serif);color:var(--rust)}
+.met-card small{display:block;font:14px/1.55 var(--serif);color:var(--ink);margin-top:3px}
+.contacts{justify-content:space-between;margin:-4px 0 7px}.contacts button{gap:5px;min-height:35px}
+@media(max-height:675px){#home .lane.arrival{height:24svh}.first-light{bottom:6%}.alone{padding-top:21px}.alone .emptybook{margin-bottom:12px;width:64px;height:64px}}

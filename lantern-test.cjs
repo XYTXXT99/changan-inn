@@ -55,7 +55,7 @@ function audit(s){
 }
 function arrangeHeart(s){
   // 设置单身常客已有好感、明日有约，来信仍由日结时的访客筛选器抽取。
-  Life.boost(s,1,0,35,25);
+  Sight.meet(s,1,'测试相识');Life.boost(s,1,0,35,25);
   s.post.promise={id:1,day:1};
 }
 function noCommitments(s,first){
@@ -75,7 +75,7 @@ function inspectReport(s,r){
   const seen=records(s).slice(r.first,r.until);
   assert.equal(r.n,s.day-r.start);
   assert.equal(r.until,records(s).length);
-  assert.equal(r.major,seen.filter(e=>e.major).length,'摘要大事总数');
+  assert.equal(r.major,seen.filter(e=>e.major&&Sight.visible(s,e)).length,'摘要大事总数');
   assert.ok(r.rows.length<=3);
   assert.equal(new Set(r.rows.map(x=>x.no)).size,r.rows.length);
   for(const [i,row] of r.rows.entries()){
@@ -83,29 +83,38 @@ function inspectReport(s,r){
     assert.equal(r.news[i],Almanac.get(s,row.no));
   }
 }
-let bowlSeed;
+let bowlSave;
 test('40 个种子生成不同的家庭、长线来信和大堂故事',()=>{
   const families=new Set(),openers=new Set(),threads=new Set(),plots=new Set();
   for(let seed=0;seed<40;seed++){
-    const s=start(seed),letter=firstThread(s);
-    assert.ok(letter&&letter.choices.length>=2,where(s));
+    const s=start(seed);
+    assert.equal(s.post.inbox.length,0);
+    assert.deepEqual(s.event.ids,[0]);
     assert.equal(JSON.stringify(s),JSON.stringify(start(seed)),'同种子重开不一致 '+seed);
     for(const p of s.people.slice(1)){
       assert.ok(p.origin&&p.ambition&&p.boundary&&p.goal&&p.secret?.text,p.name+' 小传不全');
       assert.ok(!Scrolls.profile(s,p.id).includes(p.secret.text),'隐情泄漏 '+p.name);
     }
-    if(letter.key==='bowl'&&bowlSeed==null)bowlSeed=seed;
+
     families.add(JSON.stringify(s.people.map(p=>[p.parents,p.spouse,p.partner])));
-    openers.add(s.event.key);threads.add(letter.key);
     const flow=[];
-    for(let t=0;t<14;t++){flow.push(s.event.key);Game.end(s,-1)}
+    for(let t=0;t<30;t++){
+      Game.end(s,-1);flow.push(s.event.key);
+      if(!t)openers.add(s.event.key);
+    }
+    const letter=firstThread(s);
+    assert.ok(letter&&letter.choices.length>=2,where(s));threads.add(letter.key);
     plots.add(flow.join('/'));
+    for(let t=0;t<250&&!bowlSave;t++){
+      const found=s.post.inbox.find(c=>c.isThread&&c.step===0&&c.key==='bowl');
+      if(found)bowlSave=clone(s);else Game.end(s,-1)
+    }
     audit(s);
   }
   assert.equal(families.size,40);assert.equal(plots.size,40);
   assert.ok(openers.size>=4&&threads.size>=5);
-  assert.ok(bowlSeed!=null,'没有抽到左耳碗');
-  return '首晚 '+openers.size+' 种，首封长信 '+threads.size+' 种';
+  assert.ok(bowlSave!=null,'没有抽到左耳碗');
+  return '初识 '+openers.size+' 种，首封长信 '+threads.size+' 种';
 });
 
 test('逐日核对年度大事，滚动日志清理后仍可追溯',()=>{
@@ -127,14 +136,15 @@ test('逐日核对年度大事，滚动日志清理后仍可追溯',()=>{
     const r=Game.skip(annual,360);
     assert.equal(r.n,360);assert.equal(r.stop,0);
     inspectReport(annual,r);noCommitments(annual,r.first);
-    assert.ok(total>0);assert.equal(total,r.major);
+    assert.ok(total>0);assert.equal(total,records(annual).slice(r.first).filter(e=>e.major).length);
+    assert.ok(r.major<total,'未相识者的大事应在后台发生');
   } finally {Almanac.record=actual}
   const kept=records(annual).filter(e=>e.major);
   const r=Game.skip(annual,720);
   assert.ok(annual.logs.length<=260&&!annual.logs.some(e=>e.no===kept[0].no));
   for(const e of kept){
     assert.equal(Almanac.get(annual,e.no),e);
-    for(const id of e.ids)assert.ok(Almanac.forPerson(annual,id).some(x=>x.no===e.no));
+    for(const id of e.ids)assert.equal(Almanac.forPerson(annual,id).some(x=>x.no===e.no),Sight.visible(annual,e));
   }
   audit(annual);noCommitments(annual,r.first);
   return '年内 '+total+' 件大事，第三年复查';
@@ -158,6 +168,7 @@ test('十年连续托管，无强制停顿、代答或私自成家',()=>{
 test('快进依偏好停在首封委托、情书或关注人物的大事',()=>{
   for(const pref of ['big','heart','star']){
     const s=start(8),preg=s.people.find(p=>p.due!=null);
+    for(const i of [preg.id,preg.spouse])Sight.meet(s,i,'测试相识');
     s.stars=[preg.id];s.prefs[pref]=true;
     if(pref==='heart')arrangeHeart(s);
     const silent=load(s);
@@ -180,21 +191,22 @@ test('快进依偏好停在首封委托、情书或关注人物的大事',()=>{
 test('追人停在本人首件大事或来信，不被他人牵走',()=>{
   const s=start(27);
   const target=s.people.find(p=>p.due!=null);
+  for(const i of [target.id,target.spouse])Sight.meet(s,i,'测试相识');
   s.prefs.big=s.prefs.heart=s.prefs.star=true;
   s.stars=s.people.map(p=>p.id);
   const initial=load(s),check=Game.skip(initial,90,{silent:true});
-  const first=records(initial).slice(check.first).find(e=>(e.major||e.visit)&&e.ids.includes(target.id));
+  const first=records(initial).slice(check.first).find(e=>Sight.visible(initial,e)&&(e.major||e.visit)&&e.ids.includes(target.id));
   const r=Game.skip(s,90,{track:target.id});
   assert.ok(first&&r.stop&&r.n<90);
   assert.equal(r.n,first.day);assert.equal(r.stop,first.no);assert.equal(r.track,target.id);
   assert.deepEqual(Almanac.get(s,r.stop),first);
   assert.ok(r.rows.some(x=>Almanac.get(s,x.no).ids.includes(target.id)));
   inspectReport(s,r);
-  const quiet=start(27),snapshot=load(quiet);
+  const quiet=start(27);Game.skip(quiet,31);const snapshot=load(quiet);
   const base=Game.skip(snapshot,12,{silent:true});
   const activity=records(snapshot).slice(base.first).filter(e=>e.major||e.visit);
   assert.ok(activity.length);
-  const idle=quiet.people.find(p=>p.id&&!activity.some(e=>e.ids.includes(p.id)));
+  const idle=quiet.people.find(p=>p.id&&Sight.knows(quiet,p.id)&&!activity.some(e=>e.ids.includes(p.id)));
   assert.ok(idle);
   quiet.stars=quiet.people.map(p=>p.id);
   quiet.prefs.star=quiet.prefs.big=true;
@@ -230,7 +242,7 @@ test('婉拒后不再追求，故人旧信失效且不再登门',()=>{
 });
 
 test('长信可搁置，超期当事人自行打算',()=>{
-  const s=start(bowlSeed),letter=firstThread(s),{ref,until,thread}=letter;
+  const s=load(bowlSave),letter=s.post.inbox.find(c=>c.key==='bowl'&&c.step===0),{ref,until,thread}=letter;
   const q=Game.skip(s,until-s.day-1);
   assert.ok(pending(s,ref));assert.equal(s.day,until-1);
   const restored=load(s);
@@ -249,7 +261,7 @@ test('长信可搁置，超期当事人自行打算',()=>{
 });
 
 test('左耳碗，两次回复、两次读档和不同选择的后果',()=>{
-  const s=start(bowlSeed),letter=firstThread(s),{ref,thread}=letter;
+  const s=load(bowlSave),letter=s.post.inbox.find(c=>c.key==='bowl'&&c.step===0),{ref,thread}=letter;
   const broke=load(s);broke.money=0;
   const cost=letter.choices[0].cost;
   assert.ok(cost>0);
@@ -264,7 +276,7 @@ test('左耳碗，两次回复、两次读档和不同选择的后果',()=>{
   const later=t=>t.post.inbox.find(c=>c.thread===thread&&c.step===1);
   for(let d=0;d<120&&!later(s);d++)Game.end(s,-1);
   assert.ok(later(s),'没有收到第二封信');
-  Game.skip(resumed,s.day);
+  Game.skip(resumed,s.day-resumed.day);
   assert.ok(JSON.stringify(resumed)===JSON.stringify(s),'首封回复读档后分歧');
   const {ref:second,cause}=later(s);
   assert.equal(Almanac.get(s,cause).cause,a.ref,'第二封信应接着上次回复后的行动');
@@ -310,10 +322,63 @@ test('模拟 1.1 存档迁移，外貌、关系、当夜选择和旧记录不变
 test('几位常客同时有好感时，回访者仍是当初约定的人',()=>{
   for(let seed=0;seed<8;seed++){
     const s=start(seed);
-    for(const id of [1,2,3,5])Life.boost(s,id,0,25,30);
+    for(const id of [1,2,3,5]){Sight.meet(s,id,'测试相识');Life.boost(s,id,0,25,30)}
     s.day=29;s.post.next=200;s.post.promise={id:2,day:30};
     Game.end(s,-1);
     assert.equal(s.post.inbox.find(c=>c.key==='heart'&&c.day===30)?.ids[0],2);
   }
+});
+test('对掌柜隐藏未相识者，同日稍早的旧闻不倒灌',()=>{
+  for(let seed=0;seed<12;seed++){
+    let s=start(seed);
+    assert.deepEqual(s.sight.met,{});
+    assert.equal(Game.awake(s).length,0);
+    assert.deepEqual(s.event.ids,[0]);assert.equal(s.post.inbox.length,0);
+    assert.ok(!Object.keys(s.links).some(k=>k.startsWith('0:')||k.endsWith(':0')));
+    assert.ok(s.logs.filter(e=>Sight.visible(s,e)).every(e=>!e.ids.some(Boolean)));
+    for(const p of s.people.slice(1)){
+      assert.equal(Almanac.forPerson(s,p.id).length,0);
+      assert.equal(Scrolls.profile(s,p.id),'');
+    }
+    Game.end(s,seed%2);assert.equal(Object.keys(s.sight.met).length,1+seed%2);
+    const who=Game.awake(s)[0].guest;
+    const other=s.sight.locals.find(i=>!Sight.knows(s,i));
+    const old=Life.log(s,[who,other],s.people[other].name+'托人送来一枝花。','旧事');
+    const unlisted=Life.log(s,[who],s.people[other].name+'摘的花。','家事');
+    assert.ok(!Sight.visible(s,old)&&!Sight.visible(s,unlisted));
+    Sight.meet(s,other,'桥头','今日在桥头见过'+s.people[other].name+'。');
+    s=load(s);
+    for(const no of [old.no,unlisted.no]){
+      assert.ok(!Sight.visible(s,Almanac.get(s,no)));
+      assert.ok(!Almanac.forPerson(s,who).some(e=>e.no===no));
+    }
+    const both=Life.log(s,[who,other],'新泡的茶。','旧事');assert.ok(Sight.visible(s,both));
+    const report=Game.skip(s,30);
+    assert.ok(report.news.every(e=>Sight.visible(s,e)));
+    assert.ok(records(s).slice(report.first).some(e=>e.veiled&&e.ids.length>1));
+    assert.ok(s.post.inbox.every(c=>Sight.allowed(s,c.ids)&&!Sight.privateNames(s,c.body)));
+    for(const id of [0,...Object.keys(s.sight.met).map(Number)]){
+      for(const mode of ['tree','memo','net']){
+        const html=Scrolls.render(s,id,mode);
+        assert.ok(!Sight.privateNames(s,html),where(s)+' '+mode);
+        for(const v of html.matchAll(/data-go="(?:p|genes|scroll|flip):(\d+)/g))assert.ok(Sight.knows(s,+v[1]));
+      }
+    }
+  }
+});
+test('出门与引见共用一次机会，见面后才有个人记录',()=>{
+  const s=start(5);Game.end(s,0);
+  assert.equal(Object.keys(s.sight.met).length,1);
+  const first=Game.stroll(s,1);
+  assert.ok(first&&first.meeting&&first.ids.includes(0));
+  assert.ok(!Game.stroll(s,0));assert.equal(s.day,1);
+  Game.skip(s,2);
+  const list=Game.introductions(s,4);
+  assert.ok(list.length);
+  const second=Game.stroll(s,null,4);
+  assert.ok(second&&second.ids.includes(4)&&list.some(p=>second.ids.includes(p.id)));
+  assert.ok(!Game.stroll(s,2));
+  const reloaded=load(s);assert.deepEqual(reloaded.sight,s.sight);
+  assert.ok(!Game.stroll(reloaded,1));
 });
 console.log('灯下人间共 '+checks+' 组回归测试通过。');

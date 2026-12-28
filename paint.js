@@ -5,7 +5,7 @@
 window.InkPortrait = (()=>{
 'use strict';
 const size=512;
-const files=['ladies','gents','ages','lotus','jade','spring'];
+const files=['ladies','gents','ages','lotus','jade','spring','brocade'];
 const canvas=(w=size,h=w)=>{let c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const ctx=c=>c.getContext('2d',{willReadFrequently:true});
 const cut=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
@@ -52,7 +52,7 @@ const skins=[[0,0,0],[5,12,16],[-5,-13,-16],[-12,-20,-23],[3,-2,4],[-18,-29,-32]
 const tresses=[[8,1,-4],[-17,-10,4],[26,10,2],[10,-2,1],[-4,-9,4],[-15,-3,3]];
 const silk=[[102,132,107],[171,79,64],[65,125,136],[68,78,113],[196,137,77],[143,100,130]];
 const pupils=[[191,116,51],[121,127,181],[211,104,50],[135,75,43],[82,155,131],[181,94,136]];
-const accent=['#be4730','#ecb34a','#399781','#7286ba','#d8858c','#e7d4ac'];
+const accent=['#be4730','#ecb34a','#399781','#7286ba','#d8858c','#e7d4ac','#bea781','#956a47','#b37865'];
 const images=[],sprites=[],materials=[];
 let ready=false;
 function load(file,j){return new Promise((ok,no)=>{
@@ -79,10 +79,10 @@ function colour(a,x,y) {
 function detail(d,base,src,region,left=false,scale=1,lift=0,opacity=1,arch=0){
  if(base===src&&scale===1&&lift===0&&!arch)return;
  const eye=region===0,brow=region===1,nose=region===2;
- const anchor=f=>eye||brow?[left?f.lx:f.rx,left?f.ly:f.ry]:nose?[f.nx,f.ny]:[f.mx,f.my];
+ const anchor=f=>nose?[f.nx,f.ny]:[left?f.lx:f.rx,left?f.ly:f.ry];
  const [x,y]=anchor(base),[u,v]=anchor(src);
- const w=eye?36:brow?37:nose?22:49,h=eye?19:brow?20:nose?26:24;
- const off=brow?-23:nose?-17:eye?0:1;
+ const w=eye?36:brow?37:22,h=eye?19:brow?20:26;
+ const off=brow?-23:nose?-17:0;
  const orig=src.rgb;
  const C=f=>colour(f.rgb,f.nx-30,f.ny-10);
  const col=C(base),ref=C(src),diff=col.map((v,k)=>cut(v-ref[k],-40,40));
@@ -91,37 +91,159 @@ function detail(d,base,src,region,left=false,scale=1,lift=0,opacity=1,arch=0){
  for(let j=-h-6+off;j<h+6+off;j++)for(let i=-w-8;i<w+8;i++){
    const X=dx*i+dy*j,Y=dx*j-dy*i;
    let mask=unit((w-Math.abs(X))/8)*unit((h-Math.abs(Y-off))/(nose?10:6));
-   if(eye)mask*=unit((Y+13)/5);
+   if(eye)mask*=smooth((Y+14)/5);
    if(brow){
     mask*=unit((-Y-10)/5)*unit((Y+40)/9);
     if(base.rgb[((y+j)*size+x+i)*4]<131&&Y<-31)mask*=unit((Y+34)/4)
    }
    if(nose)mask*=unit((Y+44)/12)*unit((13-Y)/6);
-   if(!eye&&!brow&&!nose)mask*=unit((Y+19)/6);
+
    if(mask<=0)continue;
-   const sy0=Y+lift+(brow?arch*X*(left?-1:1)/27:0);
-   const A=u+sx*X-sy*sy0,B=v+sy*X+sx*sy0;
+   const outside=X*(left?-1:1);
+   const sy0=Y+lift+(brow?arch*outside/27:0);
+   if(eye&&(src.i===28||src.i===7)&&outside< -18)mask*=smooth((28+outside)/9);
+   const height=brow?1+(scale-1)*2.5:1;
+   const ySample=brow?(sy0+23)/height-23:sy0;
+   const A=u+sx*X-sy*ySample,B=v+sy*X+sx*ySample;
    const ia=A|0,ib=B|0,fx=A-ia,fy=B-ib,at=4*(ib*size+ia),to=4*((y+j)*size+x+i);
    // Never transplant stray dark hairs from the edges of the eye and brow patches.
    if((eye||brow)&&Math.abs(X)>23&&orig[at]<107&&X*(left?-1:1)>0)mask*=unit((33-Math.abs(X))/8);
    // Keep highlights and complexion on the host face. Transfer sharp ink and
    // local pigment, feather the boundary, and do not cover existing fringe.
-   if((brow||eye)&&Math.abs(X)>22&&base.rgb[to]<75)mask*=.35;
+   if((brow||eye)&&Math.abs(X)>25&&base.rgb[to]<75)mask*=.72;
    // Suppress locks at the donor's temples without blurring the iris.
-   if(eye&&X*(left?-1:1)>14&&Y>1&&orig[at]<150)
+   if(eye&&X*(left?-1:1)>14&&Y>1&&orig[at]<130)
      mask*=unit((8-Y)/6)*unit((32-Math.abs(X))/10);
-   if(eye&&Y>5&&Math.abs(X)>10)mask*=unit((12-Y)/7);
+   if(eye){
+     const fall=15-6*smooth((Math.abs(X)-4)/16);
+     mask*=smooth((fall-Y)/7);
+     mask*=smooth((1-(X/38)**2-(Y/19)**2)*2.7);
+   }
    if(eye&&X*(left?-1:1)>28)mask*=unit((36-Math.abs(X))/6);
    if(nose&&Y<-22)mask*=unit((39+Y)/13);
-   if(!eye&&!brow&&!nose&&Math.abs(X)>32&&base.rgb[to]<140&&Y>-10&&Y<9)mask=1;
+
    mask*=opacity;
    for(let k=0;k<3;k++){
     const p=at+k;
     const l=(orig[p]*(1-fx)+orig[p+4]*fx)*(1-fy)+(orig[p+2048]*(1-fx)+orig[p+2052]*fx)*fy;
-    d[to+k]+=(l+diff[k]*unit((l-65)/115)-d[to+k])*mask;
+    const hue=diff[k]*unit((l-65)/115);
+    d[to+k]+=(l+hue-d[to+k])*mask;
    }
  }
 }
+// Mouth corners measured in levelled local coordinates. First, separate the
+// donor's lip pigment from paper and complexion. A rectangular copy used to
+// pick up the jaw outline on short faces and leave a second smile on the cheek.
+const lipRadius=[36,26,22,39,31,23,30,42,26,34,33,39,36,37,33,42,42,30,28,41,33,28,29,29,28,39,28,35,38,44,29,35,26,29,35,40,27,30,29,33,32,33];
+const openMouth=new Set([3,7,19,25,28,31,35]);
+// donor, half width, relative height, depth of pigment, corner lift, colour
+const lips={
+ 男:[[6,26,.95,.96,0,1],[28,29,.83,.93,0,1],[8,24,.88,.98,0,1],
+     [24,25,1,.93,.45,1],[10,26,.94,.94,-.5,1],[11,26,.94,.94,-1.35,.94],
+     [33,25.5,1,.96,-.2,1],[34,26,.96,.96,-1,1],[26,26,1.01,.94,1,1],[27,28,.93,.96,-.6,1]],
+ 女:[[0,26,.92,.9,-.7,.9],[18,24,1,.95,-.55,.88],[5,24,1,.98,.4,.93],
+     [30,25,.96,.93,-.65,.93],[22,25,.96,.95,-.8,.91],[21,24.5,.91,.72,.2,.83],
+     [20,26,.96,.96,-1.3,.92],[2,23.5,1.03,.97,.75,.98],[32,24.5,.98,.96,-.2,.95],[4,25.5,.98,.78,.4,.88]]
+};
+// The high knot and the braid each include a painted earring in the original
+// sheet. Reconstruct only the lobe edge and carry the hair underneath it.
+function ear(d,f){
+ const high=f.i===7,l=high?356:361,r=high?373:377,top=high?256:237,end=high?281:305;
+ const rim=high?267:250.5;
+ const col=colour(f.rgb,l+1,top-1);
+ for(let y=top-3;y<=end+3;y++)for(let x=l-3;x<=r+3;x++){
+   const t=x-l,edge=rim-.18*t-.034*t*t;
+   const mask=smooth((x-l+3)/3)*smooth((r+3-x)/3)*smooth((y-top+3)/3)*smooth((end+3-y)/4);
+   const to=4*(y*size+x),src=4*((y+(high?29:68))*size+x+(high?-1:1));
+   const blend=smooth((y-edge+1.5)/3),line=1-.22*smooth(1-Math.abs(y-edge)/1.64);
+   for(let k=0;k<3;k++){
+     const tone=col[k]+.5*(f.rgb[4*((top-2)*size+x)+k]-col[k]);
+     const mark=(tone*(1-blend)+f.rgb[src+k]*blend)*line;
+     d[to+k]+=(mark-d[to+k])*mask;
+   }
+ }
+}
+// Dimple strokes that belong to a broad, open smile should disappear when
+// the same sitter is given a closed mouth.
+function dimples(d,f){
+ const wide=f.i===25;
+ for(const side of [-1,1]){
+   const x0=f.mx+side*(wide?54:42),y0=f.my+(wide?-7:-5)+side*(wide?-1:0);
+   for(let y=y0-16;y<=y0+16;y++)for(let x=x0-10;x<=x0+10;x++){
+     const X=x-x0,Y=y-y0;
+     const m=smooth((1-(X/10)**2-(Y/16)**2)*2);
+     const a=4*(y*size+x),b=4*((y-(wide?24:18))*size+x-side*3);
+     for(let k=0;k<3;k++)d[a+k]+=(f.rgb[b+k]-d[a+k])*m*.98;
+   }
+ }
+}
+function mouth(d,f,g,male){
+ const [donor,width,height,depth,bend,sat]=lips[male?'男':'女'][g.lip];
+ const src=sprite(donor),orig=src.rgb;
+ const sw=lipRadius[donor],hw=lipRadius[f.i],oldOpen=openMouth.has(f.i);
+ const dx=f.co,dy=f.si;
+ // Centre on the philtrum. Leave room for the lower lip and a full chin.
+ const length=f.cy-f.ny;
+ const ox=cut((f.nx*.65+f.cx*.35)-f.mx,-2.3,2.3);
+ const oy=f.ny+cut((male?24.6:21.7)+(length-76)*.095,21,25.5)-f.my;
+ const half=width*cut((f.rx-f.lx)/82,.975,1.035);
+ const skin=(f,dist)=>[-1,1].map(side=>colour(f.rgb,
+   Math.round(f.mx+f.co*dist*side+f.si*5),Math.round(f.my+f.si*dist*side-f.co*5)));
+ const base=skin(f,hw+7),tone=skin(src,sw+7);
+ const fw=sw/half,fh=1/height;
+ for(let j=-24;j<=32;j++)for(let i=-53;i<=53;i++){
+   const x=dx*i+dy*j,y=dx*j-dy*i;
+   const X=dx*(i-ox)+dy*(j-oy),Y=dx*(j-oy)-dy*(i-ox);
+   // Follow the mouth's actual footprint. The mask tapers before the mandible.
+   const edge=smooth((hw+8-Math.abs(x))/6);
+   const top=f.i===29?10:oldOpen?17:13,bottom=oldOpen?26:22;
+   const clean=edge*smooth((y+top)/5)*smooth((bottom-y-11*(x/hw)**2)/6);
+   const u=X*fw,v=(Y+bend*(X/half)**2)*fh;
+   const ink=smooth((sw+3.9-Math.abs(u))/4.5)*smooth((v+12)/5)*
+     smooth(((openMouth.has(donor)?25:20)-v-10*(u/sw)**2)/5);
+   const mix=Math.max(clean,ink);
+   if(mix<.001)continue;
+   const A=src.mx+src.co*u-src.si*v,B=src.my+src.si*u+src.co*v;
+   const ia=A|0,ib=B|0,fx=A-ia,fy=B-ib,at=4*(ib*size+ia),to=4*((f.my+j)*size+f.mx+i);
+   const a=unit(.5+x/(2*hw+14)),b=unit(.5+u/(2*sw+14));
+   const fade=1-.27*smooth((Math.abs(u)/sw-.72)/.29);
+   const pigment=depth*ink*fade;
+   // The low-frequency skin colour comes from this face. Sample unpainted
+   // texture at the same height to preserve the watercolour grain at corners.
+   const dxGrain=(x<0?-1:1)*(hw+6+(i+56)%5);
+   const grain=(f.rgb[4*((f.my+j)*size+f.mx+dxGrain)]-base[x<0?0:1][0])*.25;
+   let red=0;
+   for(let k=0;k<3;k++){
+     const p=at+k;
+     const l=(orig[p]*(1-fx)+orig[p+4]*fx)*(1-fy)+(orig[p+2048]*(1-fx)+orig[p+2052]*fx)*fy;
+     const host=base[0][k]*(1-a)+base[1][k]*a;
+     const paper=tone[0][k]*(1-b)+tone[1][k]*b;
+     const shade=l-paper;
+     if(k===0)red=shade;
+     const colour=host+cut(grain,-3,3)+(shade*sat+red*(1-sat))*pigment;
+     d[to+k]+=(colour-d[to+k])*mix;
+   }
+ }
+}
+// Keep the paint and expression of children and elders. Warp the native lip
+// field in place, tapering the transformation before it meets the jaw.
+function naturalMouth(d,f,g,male){
+ const scale=(male?[.97,1,.925,.94,.955,.976,.936,.965,.948,.986]:[.978,.944,.996,.946,.965,.957,1,.929,.962,.987])[g.lip];
+ const pitch=[0,1,-.6,-.25,.35,.2,-1,.5,-.4,.75][g.lip];
+ for(let j=-21;j<=33;j++)for(let i=-53;i<=53;i++){
+   const reach=smooth((53-Math.abs(i))/13)*smooth((j+21)/13)*smooth((33-j)/18);
+   if(!reach)continue;
+   const x=f.mx+i*(1+(1/scale-1)*reach);
+   const y=f.my+j+pitch*(i/37)**2*reach;
+   const X=x|0,Y=y|0,fx=x-X,fy=y-Y;
+   const from=4*(Y*size+X),to=4*((f.my+j)*size+f.mx+i),src=f.rgb;
+   for(let k=0;k<3;k++){
+     const z=from+k;
+     d[to+k]=(src[z]*(1-fx)+src[z+4]*fx)*(1-fy)+(src[z+2048]*(1-fx)+src[z+2052]*fx)*fy;
+   }
+ }
+}
+
 robes.push(null,null,null,null,null,null,
  'M-5 517 Q50 417 155 419 L184 409 L205 384 L229 354 L285 430 L334 356 L353 383 L379 409 L404 416 Q477 427 520 482',
  'M-5 509 Q25 395 139 409 L166 404 L187 355 L216 348 L273 447 L328 349 L352 363 L380 416 L434 417 Q498 413 516 463',
@@ -142,6 +264,31 @@ robes.push(
  'M-5 435 Q40 402 161 399 L185 378 L200 334 L209 320 L277 411 L345 321 L357 357 L379 385 L439 401 Q498 408 517 428',
  'M-3 431 Q86 396 153 387 L188 351 L196 320 L205 314 L264 392 L326 316 L331 329 L352 364 L408 385 Q469 394 517 427',
  'M-5 444 L42 391 L114 377 L168 360 L194 327 L209 313 L276 394 L338 319 L365 358 L394 367 L490 384 L515 399');
+// brocade.webp | positions after sprite() crops 1 px on x and 2 px on y.
+guides.push(
+  [228,205,304,204,267,254,267,276,267,324], // 36
+  [220,206,297,206,259,255,259,276,260,325], // 37
+  [221,204,297,204,259,255,260,277,260,325], // 38
+  [229,187,303,186,266,239,267,262,266,314], // 39
+  [221,187,294,187,258,240,258,262,258,315], // 40
+  [222,188,297,188,260,241,261,263,260,317]  // 41
+);
+
+robes.push(
+  // 36 仙鹤纹 · 花边大圆领
+  'M-5 513 Q26 457 51 424 Q72 399 100 391 Q129 382 154 379 L161 376 Q176 365 180 377 L181 388 Q194 390 189 407 Q202 410 199 426 Q210 425 214 440 Q225 438 231 448 Q239 444 246 452 Q267 446 290 452 Q297 445 306 448 Q310 438 320 442 Q324 431 334 435 Q336 424 342 424 Q343 409 350 408 Q348 395 357 390 L361 378 Q364 368 376 376 L383 380 Q440 392 462 408 Q489 423 518 498',
+  // 37 石榴纹 · 披帛方领
+  'M-4 478 Q11 434 18 429 L39 410 Q39 390 57 380 L78 368 Q106 347 130 350 Q157 353 189 367 L196 370 Q184 371 179 378 L186 437 Q262 428 339 437 L344 379 Q344 374 330 371 L324 367 Q363 348 389 349 Q420 350 448 372 Q466 380 475 401 Q502 424 516 502',
+  // 38 团窠马纹 · 胡服翻领
+  'M-4 508 Q33 427 64 408 L126 390 L166 375 L128 337 Q155 329 209 317 L215 325 Q249 351 261 380 Q273 352 309 325 L315 317 Q370 328 393 337 L354 376 L414 394 L451 403 Q489 413 518 498',
+  // 39 翠竹纹 · 文士交领
+  'M-5 446 Q13 415 45 401 L152 358 L171 345 L188 312 L195 305 L196 297 L202 294 Q206 314 269 379 Q331 310 331 294 L338 300 L340 307 Q351 330 364 349 L383 359 L470 393 Q500 406 517 423',
+  // 40 联珠狮纹 · 袍衫圆领
+  'M-4 426 Q18 401 45 391 L140 356 Q150 343 163 345 L171 340 L183 315 L193 309 L193 324 Q208 357 261 361 Q308 358 324 326 L324 310 L333 315 L349 341 L369 354 L449 385 Q494 398 517 426',
+  // 41 札甲 · 披风立领
+  'M-5 405 L24 385 Q20 363 37 357 Q54 345 79 362 Q101 343 119 351 L128 352 Q143 333 166 342 L177 340 L187 310 L197 304 L197 317 Q215 334 255 342 L262 351 L272 343 Q310 334 328 317 L328 304 L338 309 L346 340 Q356 340 365 345 Q380 332 401 352 Q428 344 446 362 Q470 346 488 359 Q500 368 495 385 L518 401'
+);
+
 const edges=[];
 function border(i){
  if(edges[i])return edges[i];
@@ -157,13 +304,69 @@ function coat(i){
  for(let j=0;j<alpha.length;j++)alpha[j]=src[4*j+3];
  a.width=a.height=1;return materials[i]=alpha;
 }
+// The two low collars include the painted clavicle and the front of the neck.
+// Only pixels inside the original robe outline receive the fabric dye.
+const lowShoulders={
+ 36:[[177,375],[187,374],[196,370],[204,365],[211,359],[216,352],[220,340],[221,317],[267,337],[314,317],[315,340],[320,354],[327,362],[338,370],[349,375],[356,378],[362,373]],
+ 37:[[190,367],[196,368],[202,363],[208,356],[213,346],[214,317],[260,337],[306,317],[308,348],[315,360],[325,367],[334,364]]
+};
+function openNeck(out,f,src,mask,tint){
+ const native=border(f.i),donor=border(src.i),line=lowShoulders[src.i];
+ const tone=colour(out,f.nx-30,f.ny-10),ref=colour(src.rgb,src.nx-30,src.ny-10);
+ const shift=tone.map((v,k)=>cut(v-ref[k],-38,38));
+ const width={0:50,1:53,2:48,3:52,4:59,5:52,18:55,19:59,20:49,21:52,22:49,23:54,30:49,31:50,32:52,36:47,37:46,38:49}[f.i]||50;
+ const ratio=(src.i===36?47:46)/width;
+ const same=f.i===src.i;
+ const vertical=(512-f.cy)/(512-src.cy);
+ for(let x=0;x<size;x++){
+  const offset=x-f.cx,dist=Math.abs(offset),far=smooth((dist-48)/98);
+  const projected=x-(f.cx-src.cx)*(1-((x-256)/256)**2);
+  const a=same?x:cut(Math.round((src.cx+offset*ratio)*(1-far)+projected*far),1,510);
+  let top=donor[a];
+  if(a>=line[0][0]&&a<=line[line.length-1][0]){
+   for(let i=1;i<line.length;i++){
+    const [x1,y1]=line[i], [x0,y0]=line[i-1];
+    if(a<=x1){top=Math.round(y0+(y1-y0)*(a-x0)/(x1-x0));break}
+   }
+  }
+  const fitted=Math.round(f.cy+(top-src.cy)*vertical);
+  const cap=f.i===38&&dist>=114&&dist<=142?Math.min(331,native[x]):native[x];
+  const shoulder=f.i===38||f.i===37?148:111;
+  const target=same?top:Math.min(511,Math.round(fitted+Math.min(0,cap-4-fitted)*smooth((dist-shoulder)/74)));
+  if(!same&&target>=cap-19&&dist>width-6){
+   // Recover the hair or paper just above the old collar, leaving the jaw intact.
+   const lim=cap-(f.i===4?28:10);
+   const span=Math.min(f.i===4?13:25,Math.max(8,target-lim));
+   for(let y=target-1;y>=lim;y--){
+    const from=lim-1-Math.round((y-lim)*(span-1)/(target-lim));
+    for(let j=0;j<3;j++)out[(y*512+x)*4+j]=out[(from*512+x)*4+j];
+   }
+  }
+  for(let y=target;y<size;y++){
+   const b=same?y:cut(Math.round(top+(y-target)*(512-top)/(512-target)),0,511);
+   const h=b*512+a,s=h*4,i=(y*512+x)*4,w=mask[h]/255;
+   if(same&&!w)continue;
+   const r=src.rgb[s],green=src.rgb[s+1],blue=src.rgb[s+2],L=r*.32+green*.53+blue*.15;
+   const dye=unit((L-27)/65)*unit((236-L)/74)*.79;
+   const skin=unit((r-104)/72)*unit((r-blue-14)/34);
+   const blend=same?w:dist>width-3?(y===target?.76:1):smooth((y-target+1)/16);
+   for(let j=0;j<3;j++){
+    const orig=src.rgb[s+j];
+    const cloth=orig+(tint[j]+(L-127)*.94-orig)*dye;
+    const tone=same?out[i+j]:orig+shift[j]*skin;
+    out[i+j]+=((tone+(cloth-tone)*w)-out[i+j])*blend;
+   }
+  }
+ }
+}
 function costume(out,f,g,male){
- const choice=(male?[28,7,26,27,10,25]:[0,30,22,21,4,18])[g.robe],src=sprite(choice);
+ const choice=(male?[28,7,26,27,10,25,39,40,41]:[0,30,22,21,4,18,36,37,38])[g.robe],src=sprite(choice);
  const same=choice===f.i;
  const mask=coat(choice);
  const dx=f.cx-src.cx;
  const tint=silk[g.cloth];
  
+ if(lowShoulders[choice])return openNeck(out,f,src,mask,tint);
  const old=border(f.i),newEdge=border(choice);
  // Fit the new coat to the original shoulder contour. At the neck we keep
  // the silhouette of the chosen collar; outside it, follow the painted shoulder
@@ -175,9 +378,23 @@ function costume(out,f,g,male){
   const native=old[x],guess=Math.round(f.cy+srcY*(512-f.cy)/(512-src.cy));
   const shoulder=smooth((dist-55)/55);
   const coatLine= Math.min(native-3,guess);
-  const fit=[26,27,34].includes(f.i)?smooth((dist-36)/31):shoulder;
+  const tailored=f.i===41||f.i===37;
+  const fit=tailored?0:f.i===38?smooth((dist-149)/70):[26,27,34].includes(f.i)?smooth((dist-36)/31):shoulder;
   const target=same?native:Math.min(511,Math.round(guess+(coatLine-guess)*fit));
-  if(!same&&target>native-4&&dist<105){
+  if(!same&&tailored&&dist>=(male?61:50)){
+   const lim=native-(f.i===37&&dist>175?29:9);
+   for(let y=target-1;y>=lim;y--){
+    const from=lim-1-Math.round((y-lim)*26/(target-lim));
+    for(let j=0;j<3;j++)out[(y*512+x)*4+j]=out[(from*512+x)*4+j];
+   }
+  }else if(!same&&f.i===38&&dist>=44){
+   // The broad upturned lapels extend far beyond the neck of a standard jacket.
+   const lim=(dist>=114&&dist<=142?Math.min(331,native):native)-10;
+   for(let y=target-1;y>=lim;y--){
+    const from=lim-1-Math.round((y-lim)*22/(target-lim));
+    for(let j=0;j<3;j++)out[(y*512+x)*4+j]=out[(from*512+x)*4+j];
+   }
+  }else if(!same&&target>native-4&&dist<105){
    const y0=Math.min(native-12,Math.max(f.cy+1,native-56));
    const end=Math.max(y0+1,native-6);
    for(let y=target-1;y>y0;y--){
@@ -204,6 +421,7 @@ function costume(out,f,g,male){
   }
  }
 }
+
 function dye(d,f,g,young,old){
  const sk=skins[g.skin],hair=tresses[g.hairColor],cloth=silk[g.cloth];
  const silver=old?.58:f.graying||0;
@@ -242,23 +460,47 @@ function dye(d,f,g,young,old){
   }
  }
 }
-// Nonuniform scan-line scaling changes the jaw, midface and forehead without stretching the costume.
-function silhouette(raw,f,g,age){
- const dest=canvas(),c=ctx(dest);
- const [cheek,jaw,len]=[[1,1,0],[.985,.964,4],[1.04,1.062,-4],[.99,.956,-3],[1.03,1.045,4],[.965,.983,2]][g.face];
- const eyeY=(f.ly+f.ry)/2,chin=f.cy,mid=(f.lx+f.rx)/2;
- const adolescent=age>=13&&age<18;let shift=adolescent?-7:0;
- c.fillStyle='#f7e6ce';c.fillRect(0,0,size,size);
- for(let y=0;y<size;y++){
-  const q=(y-eyeY)/(chin-eyeY);
-  const t=smooth((y-20)/(eyeY-20))*smooth((chin+45-y)/70);
-  const ratio=1+t*(cheek-1+(adolescent?.031:0)+(jaw-cheek)*smooth(q));
-  const amount=(len+shift)*smooth((q+.25)*.88)*smooth((size-y)/(size-chin));
-  const w=512*ratio;
-  const h=cut(y-amount,1,510);
-  c.drawImage(raw,0,h,512,1,mid*(1-ratio),y,w,1);
+// Face measurements are relative to the eye line, not the picture frame.
+// Keep the inner features nearly fixed. Broader cheeks and the curve below
+// the jaw are blended independently and fade before the collar and hair ends.
+const faces={
+ 男:[[1,1.04,124],[.972,1.012,130],[1.043,1.095,119],[.99,1.023,121],[1.04,1.105,126],
+     [1.01,1.084,124],[1.056,1.14,121],[1.028,1.09,129],[1,1.068,125],[.966,1.008,123]],
+ 女:[[1,1.034,118],[.985,1.025,122],[1.04,1.093,114],[.98,1.008,116],[1.034,1.094,120],
+     [.965,1.017,120],[1.057,1.13,113],[1.018,1.051,115],[1.01,1.075,121],[.985,1.085,114]]
+};
+function silhouette(raw,f,g,age,male){
+ const [cheek,jaw,length]=faces[male?'男':'女'][g.face];
+ const eye=(f.ly+f.ry)/2,chin=f.cy,mid=(f.lx+f.rx)/2,H=chin-eye;
+ const youth=age<18,soft=age<13||age>=56||f.i===9;
+ const sharp=[0,2,3,5,18,19,20,22,23,30,31,32].includes(f.i);
+ const shift=soft?0:cut((H-length)*.72+(youth?4:0),-4,15);
+ const top=Math.max(1,Math.round(eye)-122),end=Math.min(510,chin+44);
+ const output=canvas(),c=ctx(output),a=ctx(raw);
+ const dest=a.getImageData(0,0,size,size),d=dest.data,orig=new Uint8ClampedArray(d);
+ for(let y=top;y<end;y++){
+  const q=(y-eye)/(H-shift);
+  const mask=smooth((y-top)/116)*smooth((end-y)/43);
+  const jawBand=smooth((q-.26)/.58);
+  const fullness=soft?.015:sharp?.037:.013;
+  const width=mask*(soft?.52:1)*(cheek-1+(youth?.021:0)+(jaw-cheek+fullness)*jawBand);
+  const shorten=mask*(shift*.31*smooth((q-.26)/.55)+shift*.69*smooth((q-.66)/.42));
+  const center=mid+(f.cx-mid)*unit(q);
+  for(let x=Math.round(mid)-164;x<=Math.round(mid)+164;x++){
+    const u=x-center,dist=Math.abs(u);
+    const edge=smooth((159-dist)/67);
+    const sx=x-u*width*edge*(.32+.68*smooth(dist/55));
+    const sy=y+shorten*edge;
+    const X=sx|0,Y=sy|0,fx=sx-X,fy=sy-Y;
+    const from=(Y*size+X)*4,to=(y*size+x)*4;
+    for(let k=0;k<3;k++){
+      const i=from+k;
+      d[to+k]=(orig[i]*(1-fx)+orig[i+4]*fx)*(1-fy)+(orig[i+2048]*(1-fx)+orig[i+2052]*fx)*fy;
+    }
+  }
  }
- return dest;
+ c.putImageData(dest,0,0);
+ return output;
 }
 // Hand-painted accessories. Positions are tied to each hairstyle rather than to the face.
 function hairDetail(c,f,g,age,male){
@@ -267,7 +509,7 @@ function hairDetail(c,f,g,age,male){
  function line(path,col,w){
   c.strokeStyle=col;c.lineWidth=w;c.stroke(new Path2D(path));
  }
- if(k&&age>=13&&age<56&&![27,9,32,33,34,26].includes(f.i)){
+ if(k&&age>=13&&age<56&&![27,9,32,33,34,26,40,38].includes(f.i)){
   c.save();c.scale(k===1?1:-1,1);
   const locks=['#513329','#28252c','#77402a','#572936','#3c293d','#263431'][g.hairColor];
   c.globalAlpha=.43;
@@ -279,7 +521,7 @@ function hairDetail(c,f,g,age,male){
  }
  if(male){
   // 素冠、金玉发扣和抹额只在束发处落笔，绝不取女簪与流苏。
-  if(age>=4&&age<56&&g.orn){
+  if(age>=4&&age<56&&g.orn&&f.i!==40){
    const metal=['','#bc8151','#438577','#496784','#b58649','#b1b6bb'][g.orn];
    const side=g.orn%2?-1:1;
    if(age<13){c.translate((g.hair-3)*5,-109);c.scale(.88,.88)}else c.translate(side*95,-62);
@@ -320,24 +562,30 @@ function hairDetail(c,f,g,age,male){
 // 1 号与 8 号旧图过于相似，女发中改用春日新绘的挽髻。
 const styles={
  女:{
-  hair:[0,30,2,3,4,5,31,32,18,19,20,21,22,23,30,32],
-  eye:[0,18,5,30,22,4,2,20],nose:[0,18,2,30,22,5,21,20],lip:[0,18,2,30,22,21,20,5],
-  curves:[[0,0],[1,.6],[.5,1.2],[1.2,1.6],[1.9,-.4],[.8,-1.4],[1.8,.5],[1,-.7]],
-  kid:12,baby:17,elder:15,older:[4,22,18,30,0,21,5,32]
+  hair:[0,30,2,3,4,5,31,32,36,37,18,19,20,21,22,23,30,32,38,36],
+  eye:[0,18,5,30,22,4,2,20,31,21],nose:[0,18,2,30,22,5,21,20,31,32],
+  curves:[[0,0],[1,.6],[.5,1.2],[1.2,1.6],[1.9,-.4],[.8,-1.4],[1.8,.5],[1,-.7],[2.65,1.65],[.05,-2.1]],
+  eyes:[1,.988,1.022,.982,1.016,.99,1.025,.991,1.028,.977],
+  brows:[1,.98,1.025,.975,.99,.968,1.035,.955,1.042,.981],
+  noses:[1,.958,1.022,.988,1.034,.966,.952,1.02,1.04,.936],
+  kid:12,baby:17,elder:15,older:[4,22,18,30,0,21,5,32,36,37]
  },
  男:{
-  hair:[6,7,8,35,10,11,33,34,24,25,26,27,28,29,33,35],
-  eye:[6,25,8,28,10,26,24,7],nose:[6,7,8,24,10,11,28,34],lip:[6,7,8,24,10,11,33,34],
-  curves:[[0,0],[.3,1.6],[1.2,.8],[.1,2.1],[1.7,-.9],[.3,-.4],[1.8,1.3],[1.4,-1.2]],
-  kid:13,baby:14,elder:16,older:[24,6,27,9,10,34,33,26]
+  hair:[6,7,8,35,10,11,33,34,39,41,24,25,26,27,28,29,33,35,40,39],
+  eye:[6,25,8,28,10,26,24,7,27,34],nose:[6,7,8,24,10,11,28,34,26,33],
+  curves:[[0,0],[.3,1.6],[1.2,.8],[.1,2.1],[1.7,-.9],[.3,-.4],[1.8,1.3],[1.4,-1.2],[1.9,2.6],[.5,-2.13]],
+  eyes:[1.01,.988,1.02,.985,1.017,.988,1.023,.99,.973,1.018],
+  brows:[1,1.01,1.025,1.028,.99,.98,1.03,.97,1.043,.964],
+  noses:[1.012,.975,1.034,.98,1.045,.97,.968,1.026,1.057,.962],
+  kid:13,baby:14,elder:16,older:[24,6,27,9,10,34,33,26,39,41]
  }
 };
 function paint(p,age){
  const male=p.sex==='男',g=p.genes,lib=styles[p.sex];
  const senior=age>=56,young=age<13,teen=age>=13&&age<18;
  const old=senior&&(g.hair%3===0||age>=70);
- let index=young?(age<4?lib.baby:lib.kid):old?lib.elder:senior?lib.older[g.hair]:lib.hair[g.hair+(g.fringe>=3?8:0)];
- if(teen&&[29,27,9].includes(index))index=[6,7,8,35,10,28,33,34][g.hair];
+ let index=young?(age<4?lib.baby:lib.kid):old?lib.elder:senior?lib.older[g.hair]:lib.hair[g.hair+(g.fringe>=3?10:0)];
+ if(teen&&[29,27,9].includes(index))index=[6,7,8,35,10,28,33,34,39,41][g.hair];
  const f=sprite(index),c=canvas(),a=ctx(c),data=a.createImageData(size,size),d=data.data;
  d.set(f.rgb);
  const [lift,arch]=lib.curves[g.brow];
@@ -345,25 +593,18 @@ function paint(p,age){
   // Reuse the original brow root. A different face's heavy eyebrows used to
   // collide with the lashes, or drag a second fringe over the brow line.
   const eye=sprite(lib.eye[g.eye]);
-  const eyeScale=[1,.992,1.018,.985,1.012,.99,1.025,.987][g.eye]*(teen?1.03:1);
-  const expressive=[3,7,19,25,29,31,35].includes(index);
-  const deep=male&&[26,27,33,34,35].includes(index);
-  const soft=male?[6,10,28].includes(index):[2,5,20,30].includes(index);
+  const eyeScale=lib.eyes[g.eye]*(teen?1.03:1);
+  const deep=male&&[8,26,27,33,34,35].includes(index);
+  const pointed=[3,32,23].includes(index);
   for(const left of [false,true]){
-   const pointed=index===3||index===32||index===8||index===23;
-   const offset=deep||pointed?1.65:0;
-   detail(d,f,f,1,left,[1,.98,1.025,.955,.99,.968,1.036,.94][g.brow],lift+offset,1,arch+(pointed?(index===3?-5.6:-2.7):deep?-2.2:0));
-   detail(d,f,eye,0,left,eyeScale,0,soft&&[26,4].includes(eye.i)?.78:.94);
+   const offset=deep?.95:pointed?1.25:0;
+   detail(d,f,f,1,left,lib.brows[g.brow],lift+offset,1,arch+(pointed?-1.6:deep?-1.45:0));
+   detail(d,f,eye,0,left,eyeScale,0,.975);
   }
-  detail(d,f,sprite(lib.nose[g.nose]),2,false,[1,.958,1.022,.988,1.034,.966,.952,1.02][g.nose],0,.82);
-  if(index!==29){
-   // Neutral and smiling mouths must replace the entire old mouth including
-   // the corners. Short faces get a proportionally smaller smile.
-   const stern=[8,26,27,33,34,35].includes(index)||[2,5,6].includes(g.eye);
-   const lip=sprite(male&&g.lip===1&&stern?34:lib.lip[g.lip]);
-   const scale=[1,.976,.988,.988,1.02,1.02,.974,1][g.lip]*cut((f.cy-f.my)/53,.94,1.04);
-   detail(d,f,lip,3,false,scale,0,expressive?1:.985);
-  }else detail(d,f,f,3,false,.955+.012*g.lip,g.lip%2)
+  detail(d,f,sprite(lib.nose[g.nose]),2,false,lib.noses[g.nose],0,.9);
+  if(index===25||index===29)dimples(d,f);
+  mouth(d,f,g,male);
+  if(index===7||index===11)ear(d,f);
  }else{
   // Babies and elders retain their age- and sex-specific features. Shape
   // changes are made on their own portrait; adult details never enter here.
@@ -372,7 +613,7 @@ function paint(p,age){
    detail(d,f,f,1,left,.96+.012*g.brow,lift,1,arch);
   }
   detail(d,f,f,2,false,.95+g.nose*.015);
-  detail(d,f,f,3,false,.947+g.lip*.015,g.lip%2);
+  naturalMouth(d,f,g,male);
  }
  dye(d,{...f,graying:senior?.69:age>=44?.24:0},g,young,old);
  if(!young&&!old)costume(d,f,g,male);
@@ -392,7 +633,7 @@ function paint(p,age){
   a.beginPath();a.arc(0,0,6,0,Math.PI*2);a.fillStyle='#f1c675';a.fill();a.stroke();a.restore();
  }
  hairDetail(a,f,g,age,male);
- const painted=silhouette(c,f,g,age);c.width=c.height=1;
+ const painted=silhouette(c,f,g,age,male);c.width=c.height=1;
  return painted;
 }
 let active;

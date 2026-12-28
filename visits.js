@@ -1,7 +1,14 @@
 /* 掌柜的信匣。访客由真实经历筛选，选择、错过和回访都可以写进各人的小传。 */
 'use strict';
 const Visits=(()=>{
- const pick=(s,x)=>x[Math.floor(Life.rng(s)*x.length)],adult=(s,p)=>p?.id&&p.alive&&Life.age(s,p)>=18;
+ const known=(s,id)=>!s.sight||Sight.knows(s,id);
+ const allowed=(s,ids)=>!s.sight||Sight.allowed(s,ids);
+ const hidden=(s,text)=>!!s.sight&&Sight.privateNames(s,text);
+ const visible=(s,e)=>!s.sight||Sight.visible(s,e);
+ const pick=(s,x)=>x[Math.floor(Life.rng(s)*x.length)],adult=(s,p)=>p?.id&&p.alive&&known(s,p.id)&&Life.age(s,p)>=18;
+ function safeCard(s,c){
+   return allowed(s,c.ids)&&!hidden(s,[c.title,c.body,c.out,c.news,...c.choices.flatMap(v=>[v.text,v.hint])].join('\n'));
+ }
  const canLove=(s,p)=>adult(s,p)&&Life.eligible(s,p.id,0)&&!s.boundaries[p.id]&&[s.people[0],p].every(q=>q.spouse==null&&q.partner==null);
  const opt=(text,hint='',cost=0)=>({text,hint,cost});
  const mutual=(s,i,j,t,l=0)=>{Life.boost(s,i,j,t,l);Life.boost(s,j,i,t,l)};
@@ -18,6 +25,14 @@ const Visits=(()=>{
  ['托人说亲的回话','“昨日有人来探我口风。我只说，得先来问过一个人。现在，那个人正站在我面前。”'],
  ['门口那把空椅子','“我每回来，都存着一点私心。盼你旁边那张凳子空着，最好往后也留给我。”'],
  ['那一晚的月色','“从前我总在想，等有了自己的家，要把窗开在哪面。前些天才明白，得先问你愿不愿来住。”']
+ ];
+ // 早期常客尚少，相同的邀约也会从不同的小事开口。
+ const invitations=[
+   ['客簿上少了一行','今日没带行李。你把客簿递过去，来人却轻轻合上。“今儿不住店。我只是……有点想见你。”'],
+   ['檐下多站了一会儿','走到檐下，忽然转过身。“刚才想问你要不要一道散步。话没出口，倒先走到门外了。”'],
+   ['一碟糖渍梅子','端来一碟梅子，酸得眯起眼睛。“我得在这儿多坐一会儿了。总要等你尝过，才知道咱们口味合不合。”'],
+   ['一壶茶的工夫','特意带了两只茶盏。“我懂一点煎茶。只劳你借一壶水，再借我一壶茶的工夫，好吗？”'],
+   ['三回路过','在门口踱了三回，才伸手敲门。“昨日说是顺路，其实要多走两条街。今天不想再找借口了。”']
  ];
  // 每个行业留一件能经客栈牵线的差事。没有回信就由两位当事人自行取舍。
  const work={
@@ -70,6 +85,7 @@ const Visits=(()=>{
    if(s.day<x.due)return true;
    const {a,b,involved,ref}=x,p=s.people[a],q=s.people[b],d=work[x.job];
    if(!p?.alive||!d)return false;
+   if(!allowed(s,[a,b]))return !!q?.alive;
    const together=x.paired&&q?.alive&&!(q.awayUntil>s.day)&&Life.rel(s,a,b).trust>=0;
    const ok=(x.good||p.skill>55)&&p.job===x.job;
    const title='《'+d[0]+'》',names=p.name+(together?'与'+q.name:'');
@@ -92,7 +108,8 @@ const Visits=(()=>{
    if(s.day-(v.mark['p'+p.id]??-9999)<22&&!forceLove)return;
    choices.push({p,key,weight:weight*(s.stars.includes(p.id)?1.85:1),make})
   };
-  const recent=s.chronicle.events.slice(-110).reverse().filter(e=>e.day>=Math.max(0,s.day-39));
+  // 一封代人转述的信须有掌柜听得到的前因，不能借熟人的口绕过相识日期。
+  const recent=s.chronicle.events.slice(-110).reverse().filter(e=>e.day>=Math.max(0,s.day-39)&&visible(s,e));
   for(const p of people){
    if(forceLove&&p.id!==v.promise?.id)continue;
    const i=p.id,A=p.name,r=s.links[i+':0']||{love:0,trust:0},close=r.trust>=22||p.spouse===0,seen=s.visitors[i]||0;
@@ -108,14 +125,18 @@ const Visits=(()=>{
    if(job)add(p,'work',1.7,job,175);
 
    if(canLove(s,p)&&r.love<16&&r.trust>=3&&seen>=1&&!p.suitAccepted)
-    add(p,'spark',4,()=>({title:'客簿上少了一行',body:A+'今日没带行李。你把客簿递过去，来人却轻轻合上。“今儿不住店。我只是……有点想见你。”',kind:'邀约',choices:[opt('我也有点想见你','和对方多坐一会儿'),opt('招呼大家一起坐','以朋友相待'),opt('我只愿与你做朋友','不再追求')]}),360);
+    add(p,'spark',4,()=>{
+      const n=s.sight?((s.origin??s.seed)+i+s.day)%invitations.length:0;
+      const [title,line]=invitations[n===4&&seen<2?1:n];
+      return {title,body:A+line,kind:'邀约',choices:[opt('我也有点想见你','和对方多坐一会儿'),opt('招呼大家一起坐','以朋友相待'),opt('我只愿与你做朋友','不再追求')]};
+    },360);
    if(close) add(p,'visit',5,()=>{
     const pool=courtesies.filter((_,k)=>k!==0||s.city?.title==='上元灯市'),[title,line,out]=pick(s,pool);
     return {title,body:A+'在门边轻轻招手。'+line,out,cause:link?.no,choices:[opt('放下手头的事','赴约'),opt('今日实在走不开','道声谢')]}
    });
    if(p.spouse===0)add(p,'home',24,()=>({title:'今夜咱们早些关门',body:A+'把门边的灯笼摘了一只下来。“今年你总说忙，连生辰都没好好过。今日，能不能留一点时辰给咱们自己？”',choices:[opt('跟你出去走一走','净少收 12 文',12),opt('一起坐在灶下吃夜宵','说说这一年')]}));
    if(p.trouble&&p.trouble!=='无')add(p,'help',6,()=>({title:'这件事能跟你商量吗',body:A+'进来先问了一句可有旁人。近来这桩难处，压得人睡不好觉。\n“'+p.trouble+'。我实在想不到可以找谁了。”',kind:'托付',need:p.trouble,choices:[opt('给你一笔周转钱','相助 36 文',36),opt('介绍一个肯帮忙的熟人','请人搭把手'),opt('先听你说完','不替人拿主意')]}));
-   if(p.secret&&!p.secret.open&&r.trust>=Math.max(22,p.secret.trust-10))add(p,'secret',18,()=>({title:'有件事一直没敢讲',body:A+'等到后院只剩你一个人，才慢慢落座。“我想把一桩陈年旧事说给你听。你若不肯替我守着，我就不提了。”',kind:'托付',choices:[opt('只说给我一个人听','替对方守密'),opt('等你想好了再说','不追问')]}),450);
+   if(p.secret&&!p.secret.open&&!hidden(s,p.secret.text)&&r.trust>=Math.max(22,p.secret.trust-10))add(p,'secret',18,()=>({title:'有件事一直没敢讲',body:A+'等到后院只剩你一个人，才慢慢落座。“我想把一桩陈年旧事说给你听。你若不肯替我守着，我就不提了。”',kind:'托付',choices:[opt('只说给我一个人听','替对方守密'),opt('等你想好了再说','不追问')]}),450);
    if(r.trust< -3)add(p,'hurt',12,()=>({title:'你觉得我还在生气吗',body:A+'把一壶茶推给你。“往后咱们总要在这条街上遇见。那件事，我想听你亲口说一次。”',choices:[opt('坐下来，把话说开','解开心结'),opt('我也有自己的难处','留点余地')]}));
    if(seen>1||close)add(p,'trade',.065,()=>({title:'想在檐下借个位置',body:A+'正为“'+p.goal+'”奔忙。“大堂人来人往，我能不能留张招贴？说不准真有人愿意给个机会。”',choices:[opt('留一张靠窗的桌子','三日少收 6 文 / 日'),opt('我替你留意有缘人','等相熟的客人')]}),310);
    if(link&&r.trust>=12)add(p,'thanks',14,()=>({title:'还记得你帮过的忙吗',body:A+'带来一只鼓鼓的包袱。“上回那件事我一直记得。今日有余力，总算能帮你一回。”',cause:link.no,choices:[opt('托你带一拨熟客来','往后三日添客'),opt('去帮更需要的人吧','把这份情再传下去')]}),220);
@@ -142,24 +163,31 @@ const Visits=(()=>{
   let n=Life.rng(s)*choices.reduce((x,y)=>x+y.weight,0);
   const {p,key,make}=choices.find(x=>(n-=x.weight)<0)||choices[0];
   const c={key,kind:'来访',ids:[p.id],...make()};
+  if(key==='help'&&s.sight&&!people.some(x=>x!==p&&(s.links[x.id+':0']?.trust||0)>=12)){
+    c.choices[1]=opt('一道理清头绪','商量办法');
+    c.together=true;
+  }
+  if(!safeCard(s,c))return;
   if(key==='heart')p.waitForHero=s.day+40;
   v.mark[key]=v.mark[p.id+':'+key]=v.mark['p'+p.id]=s.day;
   return c
  }
  function post(s,c,thread=false){
-  if(!c)return;
+  if(!c||!safeCard(s,c))return;
+  if(c.cause&&!visible(s,Almanac.get(s,c.cause)))delete c.cause;
   const v=s.post;c.isThread=thread;c.day=s.day;c.until=s.day+(c.life||32);c.kind=c.kind||(thread?'托付':'来访');
   const e=Life.log(s,c.ids,c.title+' · '+c.body,'来信',s.day,{cause:c.cause,visit:true,major:thread||c.kind==='情意'});
   c.ref=e.no;v.inbox.push(c);
   return c
  }
  function valid(s,c){
+  if(!safeCard(s,c))return false;
   if(c.isThread)return c.ids.every(id=>s.people[id]?.alive)&&Threads.valid(s,c);
   const p=s.people[c.ids[0]];
   return c.ids.every(id=>s.people[id]?.alive)&&
    (!['spark','heart'].includes(c.key)||canLove(s,p))&&
    (c.key!=='child'||c.ids.length>=3)&&(c.key!=='home'||p.spouse===0)&&(c.key!=='help'||p.trouble===c.need)&&
-   (c.key!=='secret'||!p.secret.open)&&(c.key!=='wedding'||p.spouse===c.ids[1])
+   (c.key!=='secret'||!p.secret.open&&!hidden(s,p.secret.text))&&(c.key!=='wedding'||p.spouse===c.ids[1])
  }
  function later(s,c,kind,delay){s.post.later.push({kind,ids:c.ids,due:s.day+delay,ref:c.ref})}
  function replyLocal(s,c,k){
@@ -184,9 +212,9 @@ const Visits=(()=>{
    case 'help':
     if(k===2){mutual(s,i,0,3);return '说到最后，'+A+'长出了一口气。“好多了，明早我再去试试。”'}
     if(!k)p.money+=36;
-    else{
-     const q=pick(s,s.people.filter(x=>adult(s,x)&&x.id!==i&&Life.rel(s,x.id,0).trust>=12));
-     if(q){mutual(s,i,q.id,15);Life.log(s,[i,q.id,0],q.name+'听了你的引荐，特地带着一位老熟人去见'+A+'。','牵线',s.day,{cause:c.ref,impact:true})}
+    else if(!c.together){
+     const q=pick(s,s.people.filter(x=>adult(s,x)&&x.id!==i&&!(x.awayUntil>s.day)&&Life.rel(s,x.id,0).trust>=12));
+     if(q){mutual(s,i,q.id,15);Life.log(s,[i,q.id,0],q.name+'听了你的引荐，特地来跟'+A+'商量办法。','牵线',s.day,{cause:c.ref,impact:true})}
     }
     Life.help(s,i,c.ref);mutual(s,i,0,k?6:12);later(s,c,'repay',60+Math.floor(Life.rng(s)*160));return A+'在账页上细细写下你的名字。“这份情，我记着了。”';
    case 'secret':
@@ -224,7 +252,7 @@ const Visits=(()=>{
   const e=Life.log(s,k<0?c.ids:[0,...c.ids],c.title+' · '+(k<0?'这次由当事人自己打算。':'你答道：“'+c.choices[k].text+'”'),'回音',s.day,{cause:original,impact:k>=0,major:k>=0});
   c.ref=e.no;
   const line=c.isThread?Threads.reply(s,c,k):replyLocal(s,c,k);
-  const text=line||'信已交到当事人手上。';
+  const text=line&&!hidden(s,line)?line:'信已交到当事人手上。';
   e.text+=' '+text;
   s.rep=Math.min(999,Math.max(0,s.rep));
   return {...c,text,delta:s.money-before}
@@ -233,6 +261,7 @@ const Visits=(()=>{
   const v=s.post;
   v.later=v.later.filter(x=>{
    if(x.due>s.day)return true;
+   if(!allowed(s,x.ids))return x.ids.every(i=>s.people[i]?.alive);
    const [i,j,h]=x.ids,p=s.people[i],A=p.name,B=s.people[j]?.name;
    if(x.kind==='wish'&&p.alive)return true;
    if(x.kind!=='wish'&&x.ids.some(i=>!s.people[i]?.alive))return false;
@@ -263,10 +292,14 @@ const Visits=(()=>{
  }
  function clean(s){
   const v=s.post;
-  v.inbox=v.inbox.filter(c=>valid(s,c));
+  v.inbox=v.inbox.filter(c=>{
+    if(c.cause&&!visible(s,Almanac.get(s,c.cause)))delete c.cause;
+    return valid(s,c);
+  });
  }
  function tick(s){
   const v=s.post;
+  if(s.sight&&s.day===0)return;
   v.perks=v.perks.filter(x=>x.until>s.day);
   clean(s);
   for(const c of v.inbox.slice())if(s.day>=c.until)answer(s,c.ref,-1);
@@ -281,10 +314,15 @@ const Visits=(()=>{
     if(r.love<25&&Math.abs(Life.age(s,p)-Life.age(s,s.people[0]))<21)Life.boost(s,p.id,0,0,6);
    }
   }
+  // 已回过信的故事到期先送续信，不排在未回的旧信与节庆之后。
+  if(s.threads?.active.some(r=>r.involved&&r.phase==='waiting'&&r.due<=s.day)){
+    const sequel=Threads.offer(s,true);
+    if(sequel){post(s,sequel,true);v.long=Math.max(v.long,s.day+5)}
+  }
   if(s.day>=v.long){
     const c=Threads.offer(s);
     if(c)post(s,c,true);
-    v.long=s.day+(c?20+Math.floor(Life.rng(s)*10):10);
+    v.long=s.day+(c?20+Math.floor(Life.rng(s)*10):s.sight&&s.day<45?4:10);
   }
   // 已答应的邀约遇上远行，等人回城再续。婚约、婉拒等仍由 canLove 把关。
   if(v.promise&&v.promise.day<=s.day){
@@ -305,8 +343,10 @@ const Visits=(()=>{
   s.boundaries??={};
   s.prefs??={heart:false,star:false,big:false,offline:false};
   if(!s.post){
-   s.post={inbox:[],later:[],perks:[],mark:{},long:s.day,next:s.day+7};
-   if(fresh)tick(s)
+   // 先让掌柜认几位客人，再从这几个人真实已有的关系里选第一封长信。
+   const initial=s.sight&&s.day===0?11+(s.seed>>>0)%9:s.day;
+   s.post={inbox:[],later:[],perks:[],mark:{},long:initial,next:s.day+7};
+   if(fresh&&(!s.sight||s.day!==0))tick(s)
   }
   s.version=2;
   return s

@@ -76,9 +76,13 @@ for(let seed=0;seed<100;seed++){
   assert.equal(s.money,240);
   assert.equal(s.day,0);
   worlds.add(JSON.stringify(s.people.map(p=>[p.spouse,p.parents,p.partner])));
-  opening.add(s.event.key);
+  assert.equal(s.event.key,'arrival');
+  assert.equal(Object.keys(s.sight.met).length,0);
+  assert.equal(s.post.inbox.length,0);
   const chain=[];
   for(let d=0;d<90;d++){
+    assert.ok(Sight.allowed(s,s.event.ids));
+    if(d===1)opening.add(s.event.key);
     inspect(s);chain.push(s.event.key);
     const {key,item,choices}=s.event, index=(d+seed)%choices.length;
     const i=choices[index].cost<=s.money?index:choices.findIndex(c=>!c.cost);
@@ -111,7 +115,7 @@ assert.ok(opening.size>=5);
 assert.ok(allEvents.size>=20);
 assert.ok(branches.has('debt')&&branches.has('score'),'同一个拼桌决定应因人际关系不同而分支');
 for(const k of features)assert.equal(inherited[k].size,2,k+' 应有机会来自任一方');
-console.log('100 局 × 90 日通过。关系网',worlds.size,'种，首晚事件',opening.size,'种，累计事件键',allEvents.size,'种。');
+console.log('100 局 × 90 日通过。关系网',worlds.size,'种，初识事件',opening.size,'种，累计事件键',allEvents.size,'种。');
 
 // 相同编号、相同决策、存读档和分段快进应给出相同的结局。
 const a=start(4294967295),b=start(4294967295);
@@ -135,9 +139,9 @@ const afterMenu=shop.money;
 assert.equal(afterMenu,capital-repair-Game.menus[1][2]);
 assert.ok(Game.cook(shop,0)&&Game.cook(shop,1));
 assert.equal(shop.money,afterMenu);
-Life.act(shop,1,'gift');
+const friend=+Object.keys(shop.sight.met)[0];Life.act(shop,friend,'gift');
 const afterGift=shop.money;
-Life.act(shop,1,'gift');
+Life.act(shop,friend,'gift');
 assert.equal(shop.money,afterGift,'当日重复送礼不再扣款');
 Game.end(shop,shop.event.choices.findIndex(c=>!c.cost));
 ledger(shop,capital);
@@ -145,6 +149,7 @@ ledger(shop,capital);
 // 玩家从陌生到结亲，出生、收养、幼儿保护与长大后的亲缘限制。
 for(const [sex,id,wait] of [['女',2,270],['男',1,270],['女',1,48]]){
   const s=start(125,sex),me=s.people[0],mate=s.people[id];
+  assert.ok(Life.reason(s,id,'chat'));Sight.meet(s,id,'试验','柜前相识');
   assert.ok(Life.reason(s,id,'marry'));
   for(let i=0;i<3;i++){
     for(const k of ['chat','gift','date']){

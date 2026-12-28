@@ -3,7 +3,7 @@
 'use strict';
 const YEAR = 360, MONTH = 30;
 const GENES = 'face skin hair fringe hairColor eye iris brow nose lip robe cloth orn'.split(' ');
-const variants=key=>['hair','eye','brow','nose','lip'].includes(key)?8:6;
+const variants=key=>['face','eye','brow','nose','lip','hair'].includes(key)?10:key==='robe'?9:6;
 const surnames = [...'顾沈裴江柳徐叶林程赵温方谢傅陆秦魏萧商黎章曹梁何唐韩薛宋白许梅云崔孟杜洛苏周池宁尹贺阮陶路辛余乔郑郁'];
 const names = {
  女:'知微 见秋 明琬 玉声 书窈 朝云 望舒 南枝 岁安 念慈 照晚 锦心 怀素 碧霄 桃夭 惜言 雁宁 星辞 闻莺 若蘅 舒窈 岚 月棠 芸娘 南音 豆蔻 小梨 澜 微雨 停云 玉娘 知夏 砚霜 以宁 寄春 霁 桑 宁歌 知遥 芳时 照影 清和'.split(' '),
@@ -100,7 +100,8 @@ function status(s,i){
  return r.trust<0?'有隙':r.love>=35?'倾心':r.love>=15?'心动':r.trust>=60?'知己':r.trust>=30?'好友':r.trust>=10?'熟客':r.trust?'相识':'初见';
 }
 function given(s,sex,last){
- let name=last+pick(s,names[sex]);
+ const used=new Set(s.people.map(p=>p.name.slice(1))),fresh=names[sex].filter(n=>!used.has(n));
+ let name=last+pick(s,fresh.length?fresh:names[sex]);
  const taken=new Set(s.people.map(p=>p.name));
  if(taken.has(name))name=shuffle(s,names[sex].slice()).map(n=>last+n).find(n=>!taken.has(n));
  if(!name){name=last+pick(s,names[sex]);while(taken.has(name))name=last+pick(s,[...'亭月暮小南寒初'])+name.slice(1)}
@@ -266,7 +267,7 @@ function seedWeb(s,men,past){
  };
  const repair=s.people[2],merchant=s.people[5];
  old(210,repair,merchant,'合伙',merchant.name+'把北地带来的琴弦全押给了'+repair.name+'。账房桌上有了两把钥匙，一人一把。',390);
- for(const id of [2,5])boost(s,id,0,8,6);
+
  old(105,master,student,'师徒',student.name+'送了一瓮自酿的酒给'+master.name+'。第二日酒瓮空了，里头装着一本入门的手抄册。',34+int(s,48));
  old(72,a,b,'雇佣',a.name+'招人替自己跑脚，'+b.name+'接下了第一趟。说定年底分红，先按月领工钱。',8+int(s,30));
  old(136,c,d,'合伙',c.name+'负责跑外头，'+d.name+'掌账。两人在契书末尾添了一行：“赔了也一人一半。”',20+int(s,48));
@@ -330,7 +331,13 @@ function due(s,p){
  const text=adopted?p.name+'和'+q.name+'接回了养'+(baby.sex==='女'?'女':'子')+baby.name+'，门楣上系了一枚平安结。':
   p.name+'与'+q.name+'的'+(baby.sex==='女'?'女儿':'儿子')+baby.name+'出生了。'+(f.includes('eye')?'这双眼睛像极了'+(baby.genes.eye===p.genes.eye?p.name:q.name)+'。':'眉眼间有双亲的影子。');
  p.due=p.other=null;p.adopting=false;p.lastBirth=q.lastBirth=s.day;
- baby.birthCause=event(s,[p.id,q.id,baby.id],text,'添丁',p.babyCause);
+ if(s.sight&&Sight.allowed(s,baby.parents)){
+  const mine=baby.parents.includes(0);
+  Sight.meet(s,baby.id,mine?'自家孩子':'报喜');
+ }
+ const meeting=s.sight?.met[baby.id];
+ baby.birthCause=event(s,[p.id,q.id,baby.id],text+(meeting?.how==='报喜'?'你赶去贺喜，第一次见到了孩子。':''),'添丁',p.babyCause);
+ if(meeting)meeting.no=baby.birthCause;
  p.babyCause=null;
 }
 function create(seed,name='沈小满',sex='女'){
@@ -388,14 +395,14 @@ function create(seed,name='沈小满',sex='女'){
   const e=log(s,ids,t,k,d,{major:major.has(k)||!!cb});
   if(cb)cb(e.no||0);
  }
- both(s,0,4,36);both(s,0,5,12);
- log(s,[0,4],hero.name+'接过客栈钥匙，'+s.people[4].name+'答应掌勺。灶火终于又亮了。','家事');
+ log(s,[0],hero.name+'独自来到长安。门钥匙一响，檐下飞起两只燕子。','经营');
  return upgrade(s);
 }
 const costs={chat:0,gift:16,date:12,marry:80,child:0,settle:0};
 function reason(s,id,key){
  const h=s.people[0],p=s.people[id];
  if(!p||!id||!p.alive||!h.alive)return '故人已远。';
+ if(s.sight&&!Sight.knows(s,id))return '还没和这位客人打过照面。';
  if(!Object.prototype.hasOwnProperty.call(costs,key))return '此事今日办不了。';
  const r=rel(s,id,0),mine=rel(s,0,id);
  if(key==='settle'&&mine.debt<=0)return '你没有欠对方的钱。';

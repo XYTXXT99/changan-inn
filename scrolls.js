@@ -31,11 +31,11 @@ const Scrolls = (() => {
    return btn('p:'+p.id,face(p.id,65)+'<span><b>'+name(p)+'</b><small>'+lifespan(s,p)+' · '+esc(p.job)+' · '+esc(p.trait)+'</small></span><em>'+book[k]+'</em>'+glyph('more',15),'sc-title','查看'+p.name+'的人物小传');
  }
  function profile(s,id){
-   const p=s.people[id];if(!p)return '';
-   const row=(a,b,c='')=>b?'<div class="'+c+'"><dt>'+a+'</dt><dd>'+esc(b)+'</dd></div>':'';
+   const p=s.people[id];if(!p||!Sight.knows(s,id))return '';
+   const row=(a,b,c='')=>b&&!Sight.privateNames(s,b)?'<div class="'+c+'"><dt>'+a+'</dt><dd>'+esc(b)+'</dd></div>':'';
    const secret=p.id?p.secret:null;
-   const rumor=secret?.open?
-      esc(secret.text)+(secret.no?btn('event:'+secret.no,'看那日的谈话 ›','sc-reveal'):secret.day!=null?'<small>'+date(secret.day)+' 吐露</small>':''):
+   const rumor=secret?.open&&!Sight.privateNames(s,secret.text)?
+      esc(secret.text)+(secret.no&&Sight.visible(s,Almanac.get(s,secret.no))?btn('event:'+secret.no,'看那日的谈话 ›','sc-reveal'):secret.day!=null?'<small>'+date(secret.day)+' 吐露</small>':''):
       '<span class="sc-lock">'+glyph('lock',15)+(p.alive?'尚未吐露':'生前未曾吐露')+'</span>'+
       (secret?.condition&&p.alive?'<small>'+esc(secret.condition)+'</small>':'');
    const notes=row('出身',p.origin)+row('家境',p.wealth)+row('长愿',p.ambition!==p.goal?p.ambition:'')+row('底线',p.boundary)+
@@ -69,11 +69,11 @@ const Scrolls = (() => {
  function entry(s,p,e){
    const age=Math.floor((e.day-p.born)/360);
    const line='<span class="sc-when"><em class="'+(major(e)?'sc-red':'')+'">'+esc(e.type)+'</em>'+date(e.day)+(age>=0?'<i>'+age+' 岁</i>':'')+'</span>'+
-     '<span>'+esc(e.text)+'</span>'+(e.no!=null?'<small>'+(e.cause!=null?'因何而来':'翻看旧事')+glyph('more',13)+'</small>':'');
+     '<span>'+esc(e.text)+'</span>'+(e.no!=null?'<small>'+(e.cause!=null&&Sight.visible(s,Almanac.get(s,e.cause))?'因何而来':'翻看旧事')+glyph('more',13)+'</small>':'');
    return e.no!=null?btn('event:'+e.no,line,'sc-event'):'<div class="sc-event">'+line+'</div>';
  }
  function memoir(s,p,mode,page){
-   const id=p.id,all=logs(s,p),pair=mode.startsWith('pair-')?s.people[+mode.slice(5)]:null;
+   const id=p.id,all=logs(s,p),pair=mode.startsWith('pair-')&&Sight.knows(s,+mode.slice(5))?s.people[+mode.slice(5)]:null;
    const segment=e=>{
      if(e.day<0)return 'past';
      const age=Math.floor((e.day-p.born)/360);
@@ -127,7 +127,7 @@ const Scrolls = (() => {
      shared.get(i).push(e);
    }
    for(const q of s.people){
-     const j=q.id;if(j===id)continue;
+     const j=q.id;if(j===id||!Sight.knows(s,j))continue;
      const x=s.links[id+':'+j]||{},y=s.links[j+':'+id]||{};
      const k=kin(s,p,q),other=labels(s,p,q),both=shared.get(j)||[];
      const strong=Math.max(Math.abs(x.trust||0),Math.abs(y.trust||0));
@@ -148,13 +148,13 @@ const Scrolls = (() => {
    const opts=[['net','全部'],['net-family','亲眷'],['net-love','情缘'],['net-trade','共事'],['net-debt','恩怨']];
    const col=mode.split('-')[1];
    const list=connections.filter(x=>!col||x[col]).sort((a,b)=>b.weight-a.weight||a.q.id-b.q.id);
-   return filters(id,mode,opts)+'<div class="sc-count">'+list.length+' 人 · 各自眼中的对方</div>'+
+   return filters(id,mode,opts)+'<div class="sc-count">'+list.length+' 人 · 只记你认识的人</div>'+
     (list.length?paginate(list,id,mode,page,6,ls=>'<div class="sc-net">'+ls.map(x=>pairCard(s,p,x)).join('')+'</div>'):blank('这一页还没有相应的牵系。'));
  }
  // Walk one family at a time. Only a person's own descendants are shown, even
  // when a new partner has joined the household. Adoption stays visible.
  function tree(s,p){
-   const people=ids=>unique(ids).map(i=>s.people[i]).filter(Boolean);
+   const people=ids=>unique(ids).filter(i=>Sight.knows(s,i)).map(i=>s.people[i]).filter(Boolean);
    const parents=people(p.parents),children=people(p.children);
    const siblings=people(parents.flatMap(q=>q.children)).filter(q=>q.id!==p.id);
    const partners=people([p.spouse,p.partner,...s.people.filter(q=>q.id!==p.id&&labels(s,p,q).includes('故侣')).map(q=>q.id)]);
@@ -167,7 +167,7 @@ const Scrolls = (() => {
    const related=(title,list)=>list.length?'<div class="sc-related"><small>'+title+'</small>'+list.map(q=>btn(open(q.id,'tree'),face(q.id,32)+name(q)+glyph('more',13))).join('')+'</div>':'';
    const side=new Map();
    for(const q of s.people){
-     if(q.id===p.id)continue;
+     if(q.id===p.id||!Sight.knows(s,q.id))continue;
      const k=kin(s,p,q);
      const roles=unique([k,...labels(s,p,q)]).filter(t=>['继亲','继手足','继子女','结义','义亲','养亲','受托抚养','义母','义父','义子','义女'].includes(t));
      for(const role of roles){
@@ -177,7 +177,7 @@ const Scrolls = (() => {
    }
    const collaterals=related('手足',siblings)+[...side].map(([title,list])=>related(title,list)).join('');
    const others=(child)=>people(child.parents).filter(x=>x.id!==p.id);
-   const ancestors=parents.filter(q=>q.parents.length).map(q=>branch(name(q)+' 的双亲')+row('',relatives(q,people(q.parents)))).join('');
+   const ancestors=parents.filter(q=>people(q.parents).length).map(q=>branch(name(q)+' 的双亲')+row('',relatives(q,people(q.parents)))).join('');
    const elders=parents.length?row('',relatives(p,parents)):'';
    const center=row(partners.length===1&&p.spouse!=null?'sc-center sc-wed':'sc-center',[member(p,'本人',true),...partners.map(q=>member(q,kin(s,p,q)||'故侣'))]);
    const byParent=new Map();
@@ -190,15 +190,15 @@ const Scrolls = (() => {
      const co=s.people[j];
      return branch(co?'与 '+btn(open(j,'tree'),name(co))+' 的子女':'子女')+row('',relatives(p,kids));
    }).join('');
-   const third=children.filter(q=>q.children.length).map(q=>branch(name(q)+' 的子女')+row('',relatives(q,people(q.children)))).join('');
+   const third=children.filter(q=>people(q.children).length).map(q=>branch(name(q)+' 的子女')+row('',relatives(q,people(q.children)))).join('');
    const tipped=parents.length||partners.length||children.length||collaterals;
-   return '<div class="sc-count">'+(tipped?'点亲属小像，翻到这一支':'家谱从这一页写起')+'</div><div class="sc-lineage">'+
+   return '<div class="sc-count">'+(tipped?'只画你见过的亲友':'家谱从这一页写起')+'</div><div class="sc-lineage">'+
      ancestors+(ancestors?branch('上一辈'):'')+elders+(elders?branch('本辈'):'')+center+collaterals+descendant+third+'</div>'+
      (tipped?'':blank('还没有记入谱中的亲人。'))+
      (parents.length?btn('genes:'+p.id,p.adopted?'看一家人合影':'与双亲比一比眉眼', 'sc-end'):btn(open(p.id,'memo'),'翻开回忆录','sc-end'));
  }
  function render(s,id,mode='memo',page=0){
-   const p=s.people[id];if(!p)return '';
+   const p=s.people[id];if(!p||!Sight.knows(s,id))return '';
    const k=mode==='tree'?'tree':mode.startsWith('net')?'net':'memo';
    const body=k==='tree'?tree(s,p):k==='net'?network(s,p,mode,page):memoir(s,p,mode,page);
    return '<div class="sc-book">'+heading(s,p,k)+tabs(id,k)+body+'</div>';

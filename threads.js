@@ -4,6 +4,10 @@ const Threads=(()=>{
  const book=s=>s.threads||(s.threads={serial:0,active:[],seen:{},performed:{},routes:[]});
  const roll=(s,n)=>Math.floor(Life.rng(s)*n);
  const pick=(s,a)=>a.length?a[roll(s,a.length)]:null;
+ const known=(s,id)=>!s.sight||Sight.knows(s,id);
+ const allowed=(s,ids)=>!s.sight||Sight.allowed(s,ids);
+ const hidden=(s,text)=>!!s.sight&&Sight.privateNames(s,text);
+ const canRead=(s,no)=>!s.sight||Sight.visible(s,Almanac.get(s,no));
  const labels=(s,a,b)=>Life.labels?Life.labels(s,a,b):[];
  const has=(s,a,b,t)=>labels(s,a,b).includes(t);
  const away=(s,p)=>p.awayUntil>s.day;
@@ -19,22 +23,25 @@ const Threads=(()=>{
  const finish=r=>{r.phase='done'};
  function ready(s,r){
    const P=r.ids.map(i=>s.people[i]),[a,b]=P;
-   if(P.some(p=>!p||!p.alive)||!s.people[0].alive)return false;
+   if(!allowed(s,r.ids)||P.some(p=>!p||!p.alive)||!s.people[0].alive)return false;
    if(r.key==='lamps'){
      if(r.x==null)return lightPair(s,a,b);
      if(r.y==null&&(r.x===0||r.x===1))return canAsk(s,r.x? a:b);
    }
+   if(r.key==='gown'&&!known(s,a.spouse??a.partner))return false;
    if(r.key==='gown'&&a.spouse==null&&a.partner==null)return false;
+   if(r.key==='secret'&&hidden(s,a.secret?.text))return false;
    if((r.key==='gown'||r.key==='ex')&&(a.spouse===b.id||a.partner===b.id))return false;
    return true;
  }
  function valid(s,c){
    const r=state(s,c);
-   return !!(r&&r.phase==='letter'&&r.step===c.step&&r.key===c.key&&ready(s,r));
+   return !!(r&&r.phase==='letter'&&r.step===c.step&&r.key===c.key&&ready(s,r)&&allowed(s,c.ids)&&!hidden(s,c.body));
  }
  function log(s,r,line,include=!!r.involved){
+   if(!allowed(s,r.ids)||hidden(s,line))return;
    const e=Life.log(s,include?[0,...r.ids]:r.ids.slice(),'《'+r.title+'》'+line,'人情',s.day,
-     {cause:r.ref||0,impact:!!r.involved,major:true});
+     {cause:r.ref&&canRead(s,r.ref)?r.ref:0,impact:!!r.involved,major:true});
    if(e?.no!=null)r.ref=e.no;
  }
  function close(s,r){
@@ -48,12 +55,12 @@ const Threads=(()=>{
 
  /* 先按人脉取材，再按轻重抽一件。相同的主事人与起因一局只演一次。 */
  function opening(s){
-   const t=book(s),town=s.people.filter(p=>p.id&&p.alive&&!away(s,p));
+   const t=book(s),town=s.people.filter(p=>p.id&&p.alive&&known(s,p.id)&&!away(s,p));
    const A=town.filter(p=>adult(s,p)),cast=[],year=(s.day+66)%360;
    const job=(j,...except)=>pick(s,A.filter(p=>p.job===j&&!except.includes(p)));
    const linked=(p,q,l)=>has(s,p.id,q.id,l)||has(s,q.id,p.id,l);
    function add(key,who,w=4,more={}){
-     if(!who.every(Boolean)||new Set(who).size!==who.length)return;
+     if(!who.every(p=>p&&known(s,p.id))||new Set(who).size!==who.length)return;
      const ids=who.map(p=>p.id),signature=key+':'+ids.slice(0,2).join('/');
      if(t.active.some(r=>r.key===key&&r.phase!=='done')||t.seen[signature])return;
      const last=t.performed[key];
@@ -87,7 +94,7 @@ const Threads=(()=>{
      const pair=ties.sort((x,y)=>y.score-x.score)[0];
      if(pair)add('lamps',[pair.a,pair.b],37,{festival:s.day+(186-year)});
    }
-   const owner=s.story?.items?.find(it=>it.name==='旧印')?.owner;
+   const owner=s.story?.items?.find(it=>it.name==='旧印'&&known(s,it.owner))?.owner;
    const grown=kin.filter(p=>A.includes(p)&&p!==guard);
    const child=grown.find(p=>p.id===owner||p.parents.includes(owner)||p.trouble==='被冒名抢单')||pick(s,grown);
    if(child){
@@ -102,9 +109,9 @@ const Threads=(()=>{
      if(has(s,a.id,b.id,'师父'))apprentices.push([a,b]);
      if(linked(a,b,'旧爱')&&Life.eligible(s,a.id,b.id)&&a.spouse!==b.id&&a.partner!==b.id)former.push([a,b]);
    }
-   const wed=pick(s,former.filter(([a])=>a.partner!=null||a.spouse!=null));
+   const wed=pick(s,former.filter(([a])=>(a.partner!=null||a.spouse!=null)&&known(s,a.spouse??a.partner)));
    if(wed)add('gown',wed,9);
-   const old=pick(s,former.filter(([a,b])=>a.spouse!=null&&b.spouse!=null&&a.spouse!==0&&b.spouse!==0))||pick(s,former);
+   const old=pick(s,former.filter(([a,b])=>a.spouse!=null&&b.spouse!=null&&a.spouse!==0&&b.spouse!==0&&known(s,a.spouse)&&known(s,b.spouse)))||pick(s,former);
    if(old)add('ex',old,7);
    if(apprentices.length)add('craft',pick(s,apprentices),7);
    const learner=pick(s,town.filter(p=>Life.age(s,p)>=12&&Life.age(s,p)<22&&p!==scribe&&p.interest!=='陶师'));
@@ -116,16 +123,20 @@ const Threads=(()=>{
    add('beam',[debtor,wood],5);
    add('river',[boat,job('说书人')],5);
    add('tea',[job('茶商'),job('酿酒师')],5);
-   const shy=pick(s,A.filter(p=>p.secret&&!p.secret.open&&s.links[p.id+':0']?.trust>=18));
+   const shy=pick(s,A.filter(p=>p.secret&&!p.secret.open&&!hidden(s,p.secret.text)&&s.links[p.id+':0']?.trust>=18));
    if(shy)add('secret',[shy,job('驿使',shy)],6);
    add('rain',[job('驿使'),job('巡城捕头')],4);
    add('garden',[job('卖花人'),job('画师')],4);
    const kinPair=pick(s,A.filter(p=>p.children.some(i=>town.includes(s.people[i])&&Life.age(s,s.people[i])<12)));
    if(kinPair)add('cradle',[kinPair,pick(s,kinPair.children.map(i=>s.people[i]).filter(p=>town.includes(p)&&Life.age(s,p)<12)),job('绣师',kinPair)],4);
+   // 新到长安不必凑齐特定行当。两位刚结识的客人也能有自己的后续。
+   if(s.sight&&s.day>=20&&!cast.length&&t.performed.directions==null){
+     const first=pick(s,A.filter(p=>s.visitors?.[p.id]));
+     if(first)add('directions',[first,pick(s,A.filter(q=>q!==first))]);
+   }
    if(!cast.length)return null;
    let n=Life.rng(s)*cast.reduce((a,c)=>a+c.w,0);
    const r=cast.find(c=>(n-=c.w)<0)||cast[0];
-   t.performed[r.key]=s.day;t.seen[r.signature]=s.day+1;
    r.id=++t.serial;r.start=s.day;r.step=0;
    t.active.push(r);return r;
  }
@@ -160,6 +171,26 @@ const Threads=(()=>{
    const bothOutside=away(s,p)||away(s,q);
    const parent=q.sex==='女'?'娘':'爹';
    switch(r.key){
+    case 'directions':return {
+      first:page('画到门前的路',A+'又绕错了巷子。'+B+'在桌上蘸水画了一条近路，画到第三个转角，两人各往相反的方向添了一笔。“掌柜，你是怎么找到这儿的？”',
+        C('我认门前的老树','添一幅小图','你在路尽头添了一棵树。两个人同时伸手，想给树画个燕巢。'),
+        C('我记沿街的声音','试着听声辨路','两人站在檐下闭起眼。先是车轮声，接着有一声清脆的门环响。')),
+      mid(){
+        tie(a,b,x===0?7:4);
+        if(x===0)return A+'从街东来，'+B+'从街西来。原来巷子两头各有一棵树，只有客栈这头的树杈上挂着块旧木牌。';
+        if(x===1)return B+'循着叮当声走错了门。'+A+'笑得直不起腰，隔了一条街，竟也被同样的响声骗了。';
+        return A+'与'+B+'各走了一趟。两条路都通客栈，日落后却有一道小门会锁上。';
+      },
+      next:page('谁的记号',B+'把两条路画在同一张纸上，正面画白天，翻过来画夜里。'+A+'想印几份送给初来的人。“客栈门边还差个夜里认得出的记号。”',
+        C('灯上画一双燕子','灯纸 10 文','门灯亮起来，双燕投在墙上，扑簌簌动个不停。',10),
+        C('用旧门环系风铃','听声认门','风一吹，旧铜环撞在一起。门前多了一串短短长长的铃声。')),
+      end(){
+        if(bond()<0)return '看图争起来的两人，各自重画了一张。'+A+'的图上记了步数，'+B+'的图上却画满了好吃的。';
+        tie(a,b,8);skill(p,3);skill(q,3);
+        if(letGo)return A+'和'+B+'各留了半张图，再会时总要把地图拼好，添一笔新发现的小路。';
+        return '已有旅人拿着那张图找上门来。'+A+'与'+B+'翻过纸看，背面多了句“夜里认'+(y===0?'双燕灯':'风铃声')+'”。'+source(b,'循图赶来的旅人');
+      }
+    };
     case 'bowl': {
      const home=q.job==='后厨师傅'?'灶台':q.home+'的家业';
      return {
@@ -246,7 +277,7 @@ const Threads=(()=>{
        },
        years:1,
        echo(){
-         if(q.spouse!=null&&q.spouse!==0)return B+'陪伴侣逛灯市，又买了三碗冰酪。这一回，摊主也分到一碗。';
+         if(q.spouse!=null&&q.spouse!==0&&known(s,q.spouse))return B+'陪伴侣逛灯市，又买了三碗冰酪。这一回，摊主也分到一碗。';
          return '又逢灯市。'+(bond()>=0?A+'扎架，'+B+'糊纸，两个摊子共用一面招牌。':A+'看见街边卖兔子灯，远远笑了一下。');
        }
       };
@@ -294,7 +325,7 @@ const Threads=(()=>{
          if(y===1||bond()>40){tie(a,b,9);return '老屋补好了。'+D+'量过门边两道刻痕，又往下添了一道：“往后留给小的。”'}
          p.money+=48;q.money+=48;return A+'和'+B+'分了卖屋的钱。那段刻了身高的树干被锯成两张凳子，一家一张。';
        },
-       years:3,echo:()=>{const kid=[...p.children,...q.children].map(i=>s.people[i]).find(c=>c?.alive);
+       years:3,echo:()=>{const kid=[...p.children,...q.children].map(i=>s.people[i]).find(c=>c?.alive&&known(s,c.id));
          return kid?'家里又量了一次身高。'+A+'和'+B+'一人按尺，一人拿笔，争的却是孩子鞋底算不算。':D+'把旧门钥匙编在一起，逢人便说：“两个孩子，一个也没落下。”'}
     };
     case 'gown':return {
@@ -315,7 +346,7 @@ const Threads=(()=>{
        }
     };
     case 'ex':return {
-       first:page('旧情人隔桌坐',A+'和'+B+'从前有过一段情。'+(p.spouse!=null&&q.spouse!=null?'如今各自成家，却偏偏约了同一天来吃席。':'如今两边的朋友约了同一天来吃席。')+A+'想归还一把多年前的伞，'+B+'只问两桌隔得远不远。',
+       first:page('旧情人隔桌坐',A+'和'+B+'从前有过一段情。'+(p.spouse!=null&&q.spouse!=null&&known(s,p.spouse)&&known(s,q.spouse)?'如今各自成家，却偏偏约了同一天来吃席。':'如今两边的朋友约了同一天来吃席。')+A+'想归还一把多年前的伞，'+B+'只问两桌隔得远不远。',
          C('隔一扇屏风','让各自自在','屏风一立，东边听得见西边叫菜，看不见谁先离席。'),
          C('收伞代转','只递物件','伞收到柜下，伞柄上刻着一条很浅的水线。')),
        mid(){
@@ -525,19 +556,27 @@ const Threads=(()=>{
  }
  /* 首封 → 当事人行动 → 再来信 → 数月后的去向 → 若干年后的回声。
     邮差负责记回复，以下只把下一件事实接在最近的一封回信后。 */
- function offer(s){
-   if(!s.people[0]?.alive)return null;
+ function offer(s,returning=false){
+   if(!s.people[0]?.alive||s.sight&&s.day===0)return null;
    const t=book(s),season=(s.day+66)%360;
-   const waiting=t.active.find(r=>r.phase==='waiting'&&r.due<=s.day&&ready(s,r));
+   const waiting=t.active.filter(r=>r.phase==='waiting'&&r.due<=s.day&&ready(s,r))
+    .sort((a,b)=>Number(!!b.involved)-Number(!!a.involved)||a.due-b.due)[0];
+   if(returning&&!waiting?.involved)return null;
    const festive=season>=125&&season<=176&&t.performed.lamps==null;
    let r;
-   if(waiting&&!festive)r=waiting;
+   if(waiting&&(waiting.involved||!festive))r=waiting;
    else r=opening(s)||waiting;
    if(!r)return null;
    const second=r.phase==='waiting';
    r.step=second?1:0;
    const part=write(s,r),draft=second?part.next:part.first;
+   const words=[draft.title,draft.body,...draft.choices.flatMap(c=>[c.text,c.hint,c.answer])].join('\n');
+   if(hidden(s,words)){
+     if(!second)t.active=t.active.filter(v=>v!==r);
+     return null;
+   }
    if(!second){
+     t.performed[r.key]=s.day;t.seen[r.signature]=s.day+1;
      r.title=draft.title;
      const [a,b]=r.ids;
      const shared=s.chronicle?.paired?.[a<b?a+':'+b:b+':'+a];
@@ -546,7 +585,7 @@ const Threads=(()=>{
    }
    const card={key:r.key,thread:r.id,step:r.step,ids:r.ids.slice(),title:draft.title,body:draft.body,
      choices:draft.choices.map(({text,hint,cost})=>cost?{text,hint,cost}:{text,hint}),life:32};
-   if(r.ref)card.cause=r.ref;
+   if(r.ref&&canRead(s,r.ref))card.cause=r.ref;
    if(r.key==='secret'&&second)card.ids=[r.ids[0]];
    if(r.key==='lamps'&&second&&r.x===0)card.ids.reverse();
    if(r.key==='lamps'&&(!second||r.x===0||r.x===1)){
@@ -581,9 +620,14 @@ const Threads=(()=>{
    return choice.answer;
  }
  function tick(s){
+   if(s.sight&&s.day===0)return;
    const t=book(s);
    for(const r of t.active){
      if(r.phase==='done')continue;
+     if(!allowed(s,r.ids)){
+       if(r.ids.some(i=>!s.people[i]?.alive))finish(r);
+       continue;
+     }
      if(r.phase==='echo'){
        if(r.due>s.day)continue;
        // 人不在了，只让旧物作证，不让已故人物再上门。
@@ -629,6 +673,7 @@ const Threads=(()=>{
      if(o.due>s.day)return true;
      const p=s.people[o.who];
      if(!p?.alive||!s.people[0].alive)return false;
+     if(!known(s,o.who))return true;
      if(away(s,p)){o.due=p.awayUntil+3;return true}
      if(Life.rel(s,p.id,0).trust<0)return false;
      const busy=s.rooms?.some(room=>room.level&&room.guest!=null);

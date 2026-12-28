@@ -4,8 +4,12 @@
 const clamp = n => Math.max(-100,Math.min(100,n));
 const rng = s => window.Life.rng(s);
 const pick = (s,a) => a[Math.floor(rng(s)*a.length)];
+const known = (s,id) => !s.sight || Sight.knows(s,id);
+const privateText = (s,text) => !!s.sight && Sight.privateNames(s,text||'');
 const adult = (s,p) => p && p.id!==0 && p.alive && Life.age(s,p)>=18;
-const here = (s,p) => adult(s,p)&&!(p.awayUntil>s.day);
+const here = (s,p) => adult(s,p)&&known(s,p.id)&&!(p.awayUntil>s.day);
+const usable = (s,ev) => !s.sight || (s.day!==0||s.sight.carryFirst||ev.key==='arrival') &&
+  Sight.allowed(s,ev.ids) && !privateText(s,[ev.title,ev.text,ev.from,...ev.choices.flatMap(c=>[c.label,c.hint,c.out])].join('\n'));
 function change(s,u,v,k,d) {
   if (!d || u===v) return;
   const r=Life.rel(s,u,v);
@@ -18,25 +22,36 @@ function later(type,days,extra={}){
   return {follow:{type,days}, ...extra};
 }
 function next(s) {
-  if (s.event) return s.event;
+  if (s.event&&usable(s,s.event)) return s.event;
   const L=window.Life,P=s.people,day=s.day,r=()=>rng(s),one=arr=>pick(s,arr),C=choice;
   const S=s.story||(s.story={queue:[],seen:{},items:[],visits:{},half:r()<.34?0:1+Math.floor(r()*5)});
+  // 头一夜的两条路都不预支相识。真正照面由次日的入住、出门结算。
+  if(s.sight&&day===0){
+    S.seen.arrival=day;
+    return s.event={key:'arrival',tag:'初到长安',title:'第一夜',ids:[0],
+      text:'你独自到了长安。推开客栈的门，梁上有个空燕巢，柜上摊着一本新住簿。满城灯火亮起来了，你还叫不出一个人的名字。',
+      choices:[
+        C('收拾客房开门','等第一位客人','你把被褥晒过的那一面翻朝上，又在门槛边留了一盏灯。'),
+        C('去街坊打招呼','出门走走','你掸去袖上的灰，记下门口这棵树的模样，沿着灯火走进巷子。')
+      ]};
+  }
+  s.event=null;
   S.queue=S.queue.filter(q=>{
     const ok=q.ids.every(id=>adult(s,P[id]));
     if(!ok&&q.item){
       const it=S.items.find(x=>x.token===q.item);
       S.items=S.items.filter(x=>x.token!==q.item);
-      if(it)L.log(s,[0,it.owner],it.name+'的旧约随故人远去了。掌柜托人将它送回原处。','客栈');
+      if(it&&known(s,it.owner)&&!privateText(s,it.name))L.log(s,[0,it.owner],it.name+'的旧约随故人远去了。掌柜托人将它送回原处。','客栈');
     }
     return ok;
   });
   const living=P.filter(p=>here(s,p));
-  const guests=(s.rooms||[]).map(x=>P[x.guest]).filter(p=>adult(s,p));
+  const guests=(s.rooms||[]).map(x=>P[x.guest]).filter(p=>here(s,p));
   const last=[];
   for (const room of s.rooms||[]) {
-    if(!adult(s,P[room.guest]))continue;
+    if(!here(s,P[room.guest]))continue;
     const v=S.visits[room.name];
-    if(v && v.id!==room.guest && v.day<day && adult(s,P[v.id]))last.push({name:room.name,id:v.id,current:room.guest});
+    if(v && v.id!==room.guest && v.day<day && here(s,P[v.id]))last.push({name:room.name,id:v.id,current:room.guest});
     S.visits[room.name]={id:room.guest,day};
   }
   let a,b,A,B,ids;
@@ -46,15 +61,18 @@ function next(s) {
     ids=[p,q].filter(Boolean).map(x=>x.id);
   }
   function stage(key,tag,title,text,...choices) {
+    const ev={key,tag,title,text,ids:ids.slice(),choices};
+    if(key!=='quiet'&&!usable(s,ev))return quiet();
     S.seen[key]=day;
-    return s.event={key,tag,title,text,ids:ids.slice(),choices};
+    return s.event=ev;
   }
-  if(!living.length){
-    cast(null);
+  function quiet(){
+    cast(s.sight?P[0]:null);
     return stage('quiet','小店','檐下灯','人散了，檐下那双燕子还认得旧巢。今夜留一盏灯，还是关好门户，早些歇息？',
       C('替它们留灯','灯油 3 文','最后一线灯光映着两只依偎的小燕子。',-3,1),
       C('收灯歇息','安静一夜','门闩轻轻一响，夜色收拢。'));
   }
+  if(!living.length)return quiet();
   const bind=(list,skip)=>one(list.filter(p=>p.id!==skip));
   const l1=one(guests.length?guests:living);
   cast(l1,bind(guests,l1.id)||bind(living,l1.id));
@@ -75,14 +93,15 @@ function next(s) {
       C('另点一盏灯','灯油 4 文',bad?A+'避开旧相识，和一位北上的行商搭上了话。两人说定了下一程的护送价。':A+'独自在柜边哼起半支曲子。她在旧住簿旁认出母亲的字迹，留下一封信，请你择日转交。',-4,0,5,1,0,bad?later('convoy',10):later('letter',4,{put:['未封的信','等她离城再交给修琴人。']})),
       C('请后厨照应','灶火尚暖',A+'借着灶火缝好了带子，还把随身的针法教给了厨下帮工。那人悄悄往她行囊里塞了两张热饼。',0,0,2,1,0,later('stitch',12)));
   }
-  const ready=S.queue.findIndex(q=>q.due<=day&&q.ids.every(i=>here(s,P[i])));
+  const ready=S.queue.findIndex(q=>q.due<=day&&q.ids.every(i=>here(s,P[i]))&&!privateText(s,q.title));
   if(ready>=0) {
     const q=S.queue.splice(ready,1)[0];
     cast(...q.ids.map(id=>P[id]));
     const follow=(title,text,...choices)=>{
       const ev=stage('after.'+q.type,'后续',title,text,...choices);
       ev.since=q.start;
-      ev.from=q.title;ev.cause=q.ref;
+      ev.from=q.title;
+      if(q.ref&&(!s.sight||Sight.visible(s,Almanac.get(s,q.ref))))ev.cause=q.ref;
       if(q.item)ev.item=q.item;
       return ev;
     };
@@ -142,10 +161,10 @@ function next(s) {
   }
   // Only bind living, adult actors already present in this save. No long-lived closures.
   
-  const families=living.filter(p=>adult(s,P[p.spouse])&&P[p.spouse].spouse===p.id);
+  const families=living.filter(p=>here(s,P[p.spouse])&&P[p.spouse].spouse===p.id);
   const cold=living.filter(p=>living.some(q=>p!==q&&linked(p,q).trust<=-12));
   const debtors=living.filter(p=>living.some(q=>p!==q&&linked(p,q).debt>0));
-  const toddlers=P.filter(p=>p.alive&&L.age(s,p)<4&&p.parents.some(id=>adult(s,P[id])));
+  const toddlers=P.filter(p=>p.alive&&known(s,p.id)&&L.age(s,p)<4&&p.parents.some(id=>here(s,P[id])));
   const singles=living.filter(p=>p.spouse==null&&p.partner==null);
   const crush=singles.filter(p=>singles.some(q=>canMatch(p,q)&&linked(p,q).love>=8));
   const newPair=singles.find(p=>singles.some(q=>canMatch(p,q)));
@@ -226,7 +245,7 @@ function next(s) {
   },2,17);
   if(toddlers.length)add('child',()=>{
     const baby=one(toddlers);
-    cast(one(baby.parents.map(id=>P[id]).filter(p=>adult(s,p))),baby);
+    cast(one(baby.parents.map(id=>P[id]).filter(p=>here(s,p))),baby);
     return stage('child','添丁','虎头帽的小耳朵',A+'带着年幼的'+B+'来瞧门前的小猫。猫没瞧见，反倒把帽子上的绣耳朵蹭掉了，满堂人纷纷帮忙寻。',
       C('请绣娘补一双','针线 8 文','新耳朵随着风轻轻一颤。'+B+'抬头看灯，人人都笑。',-8,2,6,3),
       C('和众人一同找','不花钱','找了许久，原来藏在大人的衣褶里。'+A+'说要把这事记进家书。',0,0,4,2));
@@ -258,8 +277,9 @@ function next(s) {
       C('先用旧毡遮一遮','修补 5 文','毡子压在檐下，水痕没再漫过门框。',-5,1,2),
       C('记下尺寸待修','暂缓','你把量好的尺寸写在账页背面。',0,0,1));
   },1.5);
-  if(family&&s.people.some(c=>c.parents.includes(0)&&c.alive)){
-    const child=one(P.filter(c=>c.parents.includes(0)&&c.alive));
+  const children=family&&P.filter(c=>c.parents.includes(0)&&c.alive&&known(s,c.id));
+  if(children?.length){
+    const child=one(children);
     add('family',()=>{
       cast(family,child);
       const young=L.age(s,b)<6;
@@ -272,11 +292,11 @@ function next(s) {
   function solo(key,tag,title,text,choices,w=1,cd=23){
     add(key,()=>{single();return stage(key,tag,title,text,...choices)},w,cd);
   }
-  if(!S.items.some(i=>i.name==='乌木小匣')) solo('box','寄存','铜钱作凭',A+'把一只乌木小匣推过来，问柜上能否替存十天。匣子不许开，取时拿半枚铜钱作凭，另一半留在你这里。',[
+  if(!S.items.some(i=>i.name==='乌木小匣'&&known(s,i.owner))) solo('box','寄存','铜钱作凭',A+'把一只乌木小匣推过来，问柜上能否替存十天。匣子不许开，取时拿半枚铜钱作凭，另一半留在你这里。',[
     C('立据收下','收寄存钱 8 文','铜钱合缝，木匣入柜。'+A+'又回头看了好几眼。',8,0,4,0,0,later('relic',10,{put:['乌木小匣','凭合缝的半枚铜钱交还。']})),
     C('介绍可靠的钱庄','替人指路','你写下钱庄的地址。那只手这才从匣上放开。',0,1,2)
   ],2);
-  if(!S.items.some(i=>i.name==='旧印'))solo('pawn','典当','一方旧印',A+'赶着给故乡寄钱，想拿一枚小印抵二十五文，说过了半个月就来赎。那印石上有道细细的裂缝。',[
+  if(!S.items.some(i=>i.name==='旧印'&&known(s,i.owner)))solo('pawn','典当','一方旧印',A+'赶着给故乡寄钱，想拿一枚小印抵二十五文，说过了半个月就来赎。那印石上有道细细的裂缝。',[
     C('包好收下','押出 25 文','印石包了三层软布，红绳系上当票。'+A+'接过钱，直奔驿站。',-25,1,7,0,0,later('pawn',15,{put:['旧印','押银 25 文，约好半月来赎。'],purse:25})),
     C('劝留旧物','不收印石',A+'用指腹摩挲了半晌，终究将印收回怀里。',0,0,1)
   ],2);
@@ -361,6 +381,7 @@ function next(s) {
 function choose(s,i){
   const ev=s.event,c=ev&&ev.choices[i];
   if(!Number.isInteger(i)||!c)return '';
+  if(!usable(s,ev)){s.event=null;return '今晚柜上无事，店里照常开门。'}
   if(s.money<c.cost)return '柜上的现钱还不够，另选一个办法吧。';
   const [u,v]=ev.ids, a=s.people[u],b=s.people[v],S=s.story;
   s.money+=c.coin;
@@ -400,6 +421,8 @@ function choose(s,i){
 }
 function auto(s){
   const ev=s.event;
+  if(ev?.key==='arrival'){s.event=null;return ev.choices[0].out}
+  if(!ev||!usable(s,ev)){s.event=null;return '今晚柜上无事，店里照常开门。'}
   // 托管只接待吃住，未获授权的邀约、钱款、信件一律不代掌柜决定。
   if(ev.from||ev.item){
     if(ev.item)s.story.items=s.story.items.filter(x=>x.token!==ev.item);
