@@ -1,4 +1,4 @@
-/* 开门、投宿、伙食和日结。时间只在掌柜选择打烊时推进。 */
+/* 开门、投宿、伙食和日结。逐日、托管与离线结算使用同一时钟。 */
 'use strict';
 const Game=(()=>{
  const menus=[
@@ -17,7 +17,7 @@ const Game=(()=>{
  function weather(s){let m=Math.floor((s.day+66)/30)%12;let ss=Math.floor(((m+11)%12)/3);
   return ['春','夏','秋','冬'][ss]+['雨','晴','风','阴','晴','晴','雨'][(s.day===0?0:(((s.day*61+(s.origin%500))%107)%7))].replace('雨',ss===3?'雪':'雨')}
  const number=(s,n)=>Math.floor(Life.rng(s)*n);
- const legal=(s,p)=>p&&p.id>0&&p.alive&&p.id!==4&&Life.age(s,p)>=18;
+ const legal=(s,p)=>p&&p.id>0&&p.alive&&p.id!==4&&!(p.awayUntil>s.day)&&Life.age(s,p)>=18;
  const awake=s=>s.rooms.filter(r=>r.guest!=null);
  const cost=(r)=>r.level?300*r.level*r.level:300;
  const rate=r=>r.base+9*(r.level-1);
@@ -38,7 +38,9 @@ const Game=(()=>{
     if(s.day>0&&awake(s).length>0&&number(s,100)>Math.min(97,54+Math.floor(s.rep*.6)+s.menu*4))continue;
     let k=number(s,queue.length);
     if(s.day===0&&r===rooms[0])k=queue.findIndex(x=>x.id===2);
-    if(number(s,4)===0&&s.day) {
+    if(s.city&&number(s,3)===0&&queue.some(p=>s.city.jobs.includes(p.job))){
+     k=queue.findIndex(p=>s.city.jobs.includes(p.job));
+    }else if(number(s,4)===0&&s.day) {
      const pick=queue.findIndex(x=>Life.rel(s,x.id,0).trust>=35);
      if(pick>=0)k=pick;
     }
@@ -50,31 +52,32 @@ const Game=(()=>{
  // the two adult children whose starting looks were already inherited in Life.create.
  // Does not reroll the simulation or run on loaded games.
  function varyPortraits(s){
-   const seen=new Map(),shape=p=>p.sex+'-'+(p.genes.hair+(p.genes.fringe<3?0:6));
+   const seen=new Map(),shape=p=>p.sex+'-'+(p.genes.hair+(p.genes.fringe<3?0:8));
    const reserve=p=>seen.set(shape(p),(seen.get(shape(p))||0)+1);
    const fixed=p=>p.id===0||p.children.length||p.parents.length;
    s.people.filter(fixed).forEach(reserve);
    for(const p of s.people.filter(p=>!fixed(p))){
-     const g=p.genes,orig=g.hair+(g.fringe<3?0:6);
+     const g=p.genes,orig=g.hair+(g.fringe<3?0:8);
      let best=orig,min=99;
-     for(let j=0;j<12;j++){
-       const code=(orig+j*(g.skin%2?5:7))%12;
+     for(let j=0;j<16;j++){
+       const code=(orig+j*(g.skin%2?5:7))%16;
        const score=seen.get(p.sex+'-'+code)||0;
        if(score<min){min=score;best=code}
      }
-     g.hair=best%6;g.fringe=g.fringe%3+(best>=6?3:0);reserve(p)
+     g.hair=best%8;g.fringe=g.fringe%3+(best>=8?3:0);reserve(p)
    }
  }
  function start(seed,name,sex,genes,inn){
   let s=Life.create(seed,name,sex);
   s.people[0].genes={...genes};varyPortraits(s);
   Object.assign(s,{format:1,origin:seed,inn,guestsSeen:0,visitors:{},stars:[],menu:0,daily:[],rep:5,food:[0],rooms:['听雨房','东厢','西厢'].map((name,i)=>({name,level:i===2?0:1,base:[36,28,40][i],guest:null,book:[]})),flags:{},opening:240});
-  checkin(s); return s;
+  Visits.upgrade(s,true);checkin(s);return s;
  }
  function quote(s){
    let rooms=awake(s);
    let rent=rooms.reduce((t,r)=>t+rate(r),s.day===0?6:0),food=menus[s.menu][3]*rooms.length,expense=12+Math.max(0,rooms.length-2)*3;
-   return {rent,food,expense,net:rent+food-expense};
+   const extra=Visits.perk(s);
+   return {rent,food,expense,extra,net:rent+food+extra-expense};
  }
  function book(s,idx){
    const r=s.rooms[idx],c=cost(r);
@@ -97,7 +100,7 @@ const Game=(()=>{
  }
  function end(s,i){
   const d=s.day,before=s.money,rep=s.rep,ev=s.event;
-  const ans=Story.choose(s,i);
+  const ans=i===-1?Story.auto(s):Story.choose(s,i);
   if(s.event)throw Error('choice not completed');
   const story=s.money-before,amt=quote(s);
   s.money=Math.max(0,s.money+amt.net);
@@ -108,24 +111,41 @@ const Game=(()=>{
   s.last={day:d,title:ev.title,text:ans,ids:ev.ids.slice(),rep:s.rep-rep,...pub};
   s.opening=s.money;
   Life.tick(s);
+  City.tick(s);
+  Visits.tick(s);
+  if(pub.balance!==s.money){
+   const change=s.money-pub.balance;
+   pub.delta+=change;pub.balance=s.money;pub.after=change;s.opening=s.money;
+   Object.assign(s.last,pub);
+  }
+  s.last.rep=s.rep-rep;
   checkin(s);
   return s.last;
  }
- function skip(s,n){
-   const day=s.day,rep=s.rep,bal=s.money;
-   let last,vis=0;
+ function skip(s,n,opts={}){
+   Visits.upgrade(s);
+   const day=s.day,rep=s.rep,bal=s.money,first=s.chronicle.events.length,track=opts.track;
+   const prefs=opts.silent?{}:s.prefs,events=s.chronicle.events;
+   let last,vis=0,stop=0;
    for(let x=0;x<n;x++){
-    let a=s.event.choices.map((c,i)=>({c,i})).filter(({c})=>!c.cost);
-    let z=a[number(s,a.length)]||{i:0};
-    vis+=awake(s).length;last=end(s,z.i);
+    const start=events.length;
+    vis+=awake(s).length;last=end(s,-1);
+    for(let j=start;j<events.length;j++){
+     const e=events[j],mail=e.visit&&s.post.inbox.find(c=>c.ref===e.no);
+     if(track!=null?(e.major||mail)&&e.ids.includes(track):
+      ((prefs.heart&&mail&&mail.kind==='情意')||(prefs.star&&e.major&&e.ids.some(i=>s.stars.includes(i)))||(prefs.big&&mail&&(mail.kind==='托付'||mail.isThread)))){
+        stop=e.no;break
+     }
+    }
+    if(stop)break;
    }
-   let news=s.logs.filter(x=>x.day>=day&&['添丁','成亲','离世','长成','承业'].includes(x.type));
-   return {n,rep:s.rep-rep,delta:s.money-bal,news:news.slice(0,6),last,vis};
+   const {rows,major}=Almanac.summary(s,first,track);
+   return {n:s.day-day,start:day,first,until:events.length,rep:s.rep-rep,delta:s.money-bal,news:rows.map(r=>Almanac.get(s,r.no)),rows,major,last,vis,stop,track};
  }
  function goals(s){
   return [['修好西厢',s.rooms[2].level>0],['学会两道新菜',s.food.length>=3],['接待十五位不同的住客',Object.keys(s.visitors).length>=15],['收获三位好友',s.people.filter(p=>p.id&&p.alive&&Life.rel(s,p.id,0).trust>=30).length>=3],['声望达到五十',s.rep>=50],['开门满一季',s.day>=90]];
  }
- return {start,weather,date,rate,cost,awake,quote,end,skip,book,invite,cook,menus,goals,legal};
+ return {start,upgrade:Visits.upgrade,weather,date,rate,cost,awake,quote,end,skip,book,invite,cook,menus,goals,legal};
 })();
 const Store=(()=>{
  let db,mem={},fallback=false;

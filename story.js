@@ -5,6 +5,7 @@ const clamp = n => Math.max(-100,Math.min(100,n));
 const rng = s => window.Life.rng(s);
 const pick = (s,a) => a[Math.floor(rng(s)*a.length)];
 const adult = (s,p) => p && p.id!==0 && p.alive && Life.age(s,p)>=18;
+const here = (s,p) => adult(s,p)&&!(p.awayUntil>s.day);
 function change(s,u,v,k,d) {
   if (!d || u===v) return;
   const r=Life.rel(s,u,v);
@@ -29,7 +30,7 @@ function next(s) {
     }
     return ok;
   });
-  const living=P.filter(p=>adult(s,p));
+  const living=P.filter(p=>here(s,p));
   const guests=(s.rooms||[]).map(x=>P[x.guest]).filter(p=>adult(s,p));
   const last=[];
   for (const room of s.rooms||[]) {
@@ -63,7 +64,7 @@ function next(s) {
   const canMatch=(p,q)=>p&&q&&p.spouse==null&&q.spouse==null&&(p.partner==null||p.partner===q.id)&&(q.partner==null||q.partner===p.id)&&L.eligible(s,p.id,q.id);
   const same=(u,v)=>u&&v&&u.spouse===v.id&&v.spouse===u.id;
   // 同样的两人也可能有不同的旧账。先给线索，决定后再揭晓。
-  if(day>=S.half && S.seen.half==null && adult(s,P[1]) && adult(s,P[2])){
+  if(day>=S.half && S.seen.half==null && here(s,P[1]) && here(s,P[2])){
     cast(P[1],P[2]);
     const bad=linked(a,b).trust<0||linked(b,a).trust<0||linked(b,a).debt>0;
     const ask=bad?
@@ -74,14 +75,14 @@ function next(s) {
       C('另点一盏灯','灯油 4 文',bad?A+'避开旧相识，和一位北上的行商搭上了话。两人说定了下一程的护送价。':A+'独自在柜边哼起半支曲子。她在旧住簿旁认出母亲的字迹，留下一封信，请你择日转交。',-4,0,5,1,0,bad?later('convoy',10):later('letter',4,{put:['未封的信','等她离城再交给修琴人。']})),
       C('请后厨照应','灶火尚暖',A+'借着灶火缝好了带子，还把随身的针法教给了厨下帮工。那人悄悄往她行囊里塞了两张热饼。',0,0,2,1,0,later('stitch',12)));
   }
-  const ready=S.queue.findIndex(q=>q.due<=day);
+  const ready=S.queue.findIndex(q=>q.due<=day&&q.ids.every(i=>here(s,P[i])));
   if(ready>=0) {
     const q=S.queue.splice(ready,1)[0];
     cast(...q.ids.map(id=>P[id]));
     const follow=(title,text,...choices)=>{
       const ev=stage('after.'+q.type,'后续',title,text,...choices);
       ev.since=q.start;
-      ev.from=q.title;
+      ev.from=q.title;ev.cause=q.ref;
       if(q.item)ev.item=q.item;
       return ev;
     };
@@ -151,7 +152,7 @@ function next(s) {
   const trade=name=>one(guests.filter(p=>p.job===name))||one(living.filter(p=>p.job===name));
   const poet=trade('乐师')||trade('修琴师'), painter=trade('画师'), courier=trade('驿使'), craft=trade('木匠');
   const lover=P[0].spouse??P[0].partner;
-  const family=adult(s,P[lover])?P[lover]:null;
+  const family=here(s,P[lover])?P[lover]:null;
   const season=Math.floor((day+36)/90)%4;
   const weather=['桃花','冰梅','金桂','松果'][season];
   const deck=[];
@@ -391,9 +392,21 @@ function choose(s,i){
   if(c.follow)S.queue.push({type:c.follow.type,ids:ev.ids.slice(),start:s.day,title:ev.title,due:s.day+c.follow.days,item:token});
   const names=ev.ids.map(id=>s.people[id].name).join('、');
   const memo=ev.title+' · '+(names?names+'。':'')+'掌柜'+c.label+'。'+c.out;
-  Life.log(s,[0,...ev.ids],memo,'客栈');
+  const match=ev.ids.length===2&&(c.spark||c.bond>=7);
+  const e=Life.log(s,match?[...ev.ids,0]:[0,...ev.ids],memo,'客栈',s.day,{impact:true,match:!!match,cause:ev.cause});
+  if(c.follow)S.queue.at(-1).ref=e.no;
   s.event=null;
   return c.out;
 }
-window.Story={next,choose};
+function auto(s){
+  const ev=s.event;
+  // 托管只接待吃住，未获授权的邀约、钱款、信件一律不代掌柜决定。
+  if(ev.from||ev.item){
+    if(ev.item)s.story.items=s.story.items.filter(x=>x.token!==ev.item);
+    const msg=ev.item?'旧物封好退还寄存人。':'当事人自行商量了后续。';
+    Life.log(s,ev.ids,ev.title+' · 掌柜不在，'+msg,'旧事',s.day,{cause:ev.cause});
+  }
+  s.event=null;return '伙计照常接待来客，未替你答应私事。';
+}
+window.Story={next,choose,auto};
 })();

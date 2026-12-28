@@ -1,0 +1,85 @@
+/* 灯下人间 · 让常用时钟固定在拇指能触到的位置。 */
+.game.atDesk{grid-template-rows:auto minmax(0,1fr) auto auto}
+.desk{display:grid;grid-template-columns:18% 1fr 18%;gap:8px;align-items:center;padding:9px 4.7% 10px;background:linear-gradient(180deg,#faf2df,#f0e1c2);border-top:1px solid #d7c097;box-shadow:0 -6px 20px #78552b12;position:relative}
+.desk button{min-height:48px;border-radius:7px}
+.desk .month{font:700 17px/1.4 var(--serif);letter-spacing:.08em;outline:1px solid #e8cf9b80;outline-offset:-4px}
+.track{font-size:13px;color:var(--pine);font-weight:600;flex-direction:column;gap:2px}
+.track svg{color:#85572a}
+#home .lane{height:clamp(148px,25svh,224px);margin-bottom:32px}
+#home .actors .face{width:clamp(93px,min(34svw,17svh),151px)}
+#home .laneInfo button{min-height:32px;padding:5px 9px;letter-spacing:.05em;border:1px solid #f4d08b8f}
+#home .laneInfo .tag{border:none;background:transparent;padding:0;color:inherit}
+#home .eventtitle h2{max-width:80%;font-size:21px;line-height:1.48;text-align:center;overflow-wrap:anywhere}
+#home .eventtitle .tag,.letter .tag{flex:none}
+#home .tale,.sheet .tale,.rtext p,article p{white-space:pre-line;overflow-wrap:anywhere}
+#home .tale{line-height:1.72;font-size:16px;letter-spacing:.01em;margin:10px 0 13px}
+#home .lobby>.txt{display:flex;margin:0 auto;min-height:28px;font-size:13px}
+#home .lobby>.action{min-height:48px;margin-top:8px}
+#home .util{margin:4px 0}
+.paperDay{background:#fff9e9b8;border:1px solid #ceb487;color:var(--pine)}
+.paperDay span{color:#764624;max-width:66%}
+.mailFaces{display:flex;justify-content:center;align-items:flex-start;gap:6px;margin:5px 0 17px;flex-wrap:wrap}
+.mailFaces .castrow{flex-direction:column;gap:5px;flex:0 1 17%;align-items:center}
+.mailFaces b{font:700 13px/1.45 var(--serif);word-break:break-all}
+.mailChoices .action{gap:9px;padding:12px 14px;line-height:1.55}
+.mailChoices .action strong{flex:1;font-size:15.5px}
+.mailChoices .action span{max-width:39%;font-size:12.5px}
+.sheet .letter{padding:11px 12px;gap:10px;display:flex;text-align:left;justify-content:flex-start;width:100%;min-height:70px;background:linear-gradient(112deg,#fffbed,#f1debd);border-color:#d2b078;margin:10px 0}
+.letter .letterText{flex:1;line-height:1.6}
+.letter strong{font:700 16px/1.4 var(--serif);color:#62371e}
+.letter small{margin-top:3px}
+.letter svg{color:#987134}
+.gazette{text-align:center;background:linear-gradient(90deg,#153b31e6,#0f362fcc,#102f29df),url(news.webp) center 60%/cover;padding:14px 0 16px;border:1px solid #81754d;border-radius:7px;color:#ffeac0;outline:1px solid #eacc8c8c;outline-offset:-6px}
+.gazette h2{color:#fff0ca;font-size:25px;letter-spacing:.2em;text-indent:.2em}
+.gazette small{color:#f8e3b6;letter-spacing:.09em}
+.gazette span{font-size:13px}
+.clip{padding:5px 1px 12px;border-bottom:1px solid #d7c5a5}
+.clip .row{margin-bottom:3px}
+.clip .txt{color:#85663f;font-size:13px}
+.rtext{display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.73}
+.rtext>button{flex:none;margin-left:2px;margin-top:4px}
+.rtext p{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.reportAct,.newsTabs,.spans,.months{display:grid;gap:8px}
+.reportAct{position:sticky;bottom:calc(-22px - var(--bot));background:linear-gradient(transparent,#f7efdc 12%);grid-template-columns:1fr 1.6fr;z-index:2;padding:12px 0 calc(12px + var(--bot));margin:4px 0 12px}
+.reportAct button,.spans button,.newsTabs button{min-height:45px;border-radius:6px}
+.reportAct button{font:700 16px var(--serif)}
+.newsTabs{grid-template-columns:repeat(3,1fr);margin:4px 0 10px}
+.newsTabs button{font-size:14px;background:#fff9e9c9;border:1px solid #c5a675;color:#683d28}
+.spans{grid-template-columns:repeat(4,1fr);margin:8px 0 11px}
+.spans button:last-child{grid-column:span 2}
+.spans .ghost{color:#5c492e}
+.preference{width:100%;justify-content:space-between;gap:10px;min-height:50px;border-bottom:1px solid var(--line);font-size:15px;color:var(--pine)}
+.preference i{width:55px;display:flex;padding:5px 8px 5px 4px;align-items:center;gap:6px;border-radius:18px;background:#dfd4bb;color:#554729;font-size:12px}
+.preference i:before{content:"";width:18px;height:18px;display:block;background:#fff9ed;box-shadow:0 1px 4px #201a13aa;border-radius:50%}
+.preference.checked i{flex-direction:row-reverse;padding:5px 4px 5px 8px;color:#fff5d6;background:var(--pine)}
+.months{grid-template-columns:repeat(7,1fr);margin:12px 0 0;gap:5px}
+.months button{min-height:36px;border:1px solid #cbb38b;border-radius:4px;font-size:14px}
+.months button:first-child{grid-column:span 2}
+.yearNav .mini{min-height:38px}
+.yearNav b{color:var(--pine)}
+.timeline .txt{min-height:31px;margin-right:14px;font-size:13px}
+@media(max-height:735px){
+ #home .lane{height:clamp(125px,22svh,161px)}
+ #home .laneInfo{height:40px}
+ #home .actors .face{width:clamp(85px,15svh,110px)}
+ #home .tale{font-size:15px;line-height:1.64}
+ #home .lobby>.action{min-height:43px;padding:8px 12px}
+ .desk{padding-top:6px;padding-bottom:6px}
+ .desk button{min-height:44px}
+}
+@media(max-width:366px){
+ .desk .month{font-size:15px;letter-spacing:.03em}
+ .mailFaces{gap:4px}.mailFaces .face{width:39px;height:39px}
+ .sheet .letter{padding:10px;gap:7px}
+ .letter .tag{font-size:11px}
+ .letter .face{width:38px;height:38px}
+ .letter strong{font-size:14px}
+ #home .eventtitle h2{font-size:19px}
+}
+@media(prefers-reduced-motion:reduce){.sheet,.rain{animation:none!important}}
+.gene.eight>div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.gene.eight>div button{font-size:13px;min-height:33px}
+.gene.eight{margin:9px 0}
+.geneLine div{gap:4px}
+.geneLine i{width:8px;height:8px}
+@media(max-width:366px){.geneLine div{gap:3px}.geneLine i{width:6px;height:6px}}

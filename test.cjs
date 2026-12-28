@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 globalThis.window = globalThis;
-for (const file of ['portrait.js','life.js','story.js','game.js']) {
+for (const file of ['portrait.js','almanac.js','life.js','story.js','calendar.js','threads.js','visits.js','game.js']) {
   vm.runInThisContext(fs.readFileSync(path.join(__dirname,file),'utf8'), {filename:file});
 }
 const features='face skin hair fringe hairColor eye iris brow nose lip robe cloth orn'.split(' ');
@@ -19,7 +19,7 @@ const ledger=(s,coinBefore)=> {
   const b=s.daily[0];
   assert.equal(b.day,s.day-1);
   assert.equal(b.balance,s.money);
-  assert.equal(b.net,b.rent+b.food-b.expense);
+  assert.equal(b.net,b.rent+b.food+b.extra-b.expense);
   assert.equal(b.delta,s.money-coinBefore);
   assert.ok(Number.isSafeInteger(s.money)&&s.money>=0);
 };
@@ -55,7 +55,7 @@ function familyTree(s){
     }
     for(const key of features){
       const v=p.genes[key];
-      assert.ok(Number.isInteger(v)&&v>=0&&v<6);
+      assert.ok(Number.isInteger(v)&&v>=0&&v<Life.variants(key));
       if(p.parents.length&&!p.adopted)
         assert.ok(p.parents.some(i=>s.people[i].genes[key]===v),p.name+' 的 '+key+' 未取自父母');
     }
@@ -71,8 +71,8 @@ function familyTree(s){
 // 100 种子各经营 90 天，轮流试不同选项；每一晚必须能正常结算。
 for(let seed=0;seed<100;seed++){
   const s=start(seed);
-  assert.equal(s.people.length,25);
-  assert.equal(new Set(s.people.map(p=>p.name)).size,25);
+  assert.equal(s.people.length,26);
+  assert.equal(new Set(s.people.map(p=>p.name)).size,26);
   assert.equal(s.money,240);
   assert.equal(s.day,0);
   worlds.add(JSON.stringify(s.people.map(p=>[p.spouse,p.parents,p.partner])));
@@ -85,7 +85,7 @@ for(let seed=0;seed<100;seed++){
     const cash=s.money, net=Game.quote(s).net;
     Game.end(s,i);
     assert.equal(s.day,d+1);
-    assert.equal(s.money,cash+net+choices[i].coin);
+    assert.equal(s.money,cash+net+choices[i].coin+(s.daily[0].after||0));
     ledger(s,cash);
     if(item)assert.ok(!s.story.items.some(it=>it.token===item),'寄存物已归还');
     if(choices[i].follow){

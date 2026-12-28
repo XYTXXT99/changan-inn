@@ -75,6 +75,7 @@ function portrait(p,years,w=52,cl=''){
  return '<img alt="" width="'+w+'" height="'+w+'" class="face '+cl+'" '+attr+'>';
 }
 const face=(id,w,cl)=>portrait(s.people[id],age(s.people[id]),w,cl);
+Scrolls.face=face;
 const pname=i=>b('p:'+i,n(i),'who');
 const mentions=(t,ids)=>{let txt=esc(t);const list=[...new Set(ids||[])].filter(i=>s.people[i]).sort((a,c)=>n(c).length-n(a).length);
  if(!list.length)return txt;
@@ -87,14 +88,20 @@ const shades={
  iris:['b5783f','686f99','d26b40','63422b','538470','a36783'],
  cloth:['7b906a','a44037','628993','49506b','d89641','957191']
 };
-const namesFor=(k,sex)=>({
- face:'鹅蛋 长卵 圆润 瓜子 方颐 秀长',skin:'杏仁 冷瓷 柔杏 麦芽 桃花 蜜糖',eye:'杏眼 凤眼 柳叶 猫眼 眯月 秋水',iris:'琥珀 雾蓝 赭石 茶褐 碧玉 紫棠',
- brow:'弯月 远山 柳叶 剑眉 平眉 流星',nose:'清秀 小巧 直挺 玲珑 高鼻 温润',lip:'浅笑 静默 樱唇 明笑 含笑 微启',
- hair:sex==='男'?'木簪 高髻 长尾 冠帽 半束 束带':'云髻 马尾 垂发 双鬟 高髻 侧绾',
- fringe:'清额 左拂 右拂 轻绾 左分 右分',hairColor:'乌棕 墨黑 栗色 玫棕 乌紫 青丝',orn:'素妆 花钿 垂珠 碧簪 簪花 流苏',
- robe:sex==='男'?'儒衫 披巾 护肩 官袍 绣领 短褂':'交领 斗篷 花衫 锦衣 团花 宫装',cloth:'竹青 丹砂 湖蓝 靛青 金桂 丁香'
+const range=k=>Array.from({length:L.variants(k)},(_,i)=>i);
+const namesFor=(k,sex,alt=false)=>({
+ face:sex==='男'?'清俊 修长 和润 俊秀 端方 棱角':'鹅蛋 长卵 圆润 瓜子 方颐 秀长',skin:'杏仁 冷瓷 柔杏 麦芽 桃花 蜜糖',
+ eye:sex==='男'?'瑞凤 含笑 星目 远山 清泉 丹凤 狭长 朗月':'杏眼 潋滟 秋水 桃花 眉月 凤眼 含露 明眸',
+ iris:'琥珀 雾蓝 赭石 茶褐 碧玉 紫棠',
+ brow:sex==='男'?'墨平 飞扬 英挺 剑眉 远山 硬朗 长弧 疏朗':'柳叶 小山 远黛 细弦 月弯 平烟 新月 春山',
+ nose:sex==='男'?'清直 峭挺 凌峰 秀直 端正 英挺 俊雅 玉柱':'玉尖 秀挺 小巧 琼鼻 温润 微翘 纤细 玲珑',
+ lip:sex==='男'?'淡然 朗笑 微抿 清浅 轻扬 含笑 沉静 似笑':'桃唇 朱樱 微启 花瓣 浅笑 丹唇 含笑 樱桃',
+ hair:sex==='男'?(alt?'半束 蓝绦 金冠 乌纱 白绦 赤缨 霜束 玄带':'木簪 高髻 长尾 抹额 玉冠 束辫 霜发 冠带'):(alt?'荷簪 飞絮 垂辫 珠髻 高盘 纱巾 挽月 银绦':'云髻 低挽 垂发 双鬟 凤冠 侧绾 双环 霜尾'),
+ fringe:sex==='男'?'清额 左缕 右缕 束额 侧缕 斜分':'清额 左拂 右拂 变髻 微卷 侧鬓',hairColor:'乌棕 墨黑 栗色 玫棕 乌紫 青丝',
+ orn:sex==='男'?'素束 铜扣 青玉 蓝缨 金扣 银簪':'原饰 花钿 垂珠 碧簪 桃花 流苏',
+ robe:sex==='男'?'儒衫 披巾 护甲 官袍 雅衫 短褂':'交领 窄袖 锦绣 宫装 团花 长襟',cloth:'竹青 丹砂 湖蓝 靛青 金桂 丁香'
 })[k].split(' ');
-function swatch(k,i){return shades[k]?'<i class="color" style="background:#'+shades[k][i]+'"></i>':namesFor(k,draft.sex)[i]}
+function swatch(k,i){return shades[k]?'<i class="color" style="background:#'+shades[k][i]+'"></i>':namesFor(k,draft.sex,draft.genes.fringe>=3)[i]}
 async function save(){
  s.stamp=Date.now();const k=slot;slots[k]=s;
  try{if(!await Store.access(k,s))throw Error()}catch{toast('未能写入本机存档，请先在掌柜菜单导出备份。',4500)}
@@ -120,7 +127,7 @@ function title(){
  close();setup=false;view='title';s=null;
  const slotsOrder=slots.map((ss,k)=>ss&&[k,ss.stamp||0]).filter(Boolean).sort((a,b)=>b[1]-a[1]);
  const k=slotsOrder[0]?.[0],pr=k&&slots[k];
- root.innerHTML='<div class="cover"><div class="art"></div><div class="rain"></div><div class="frameline"></div><div class="mast"><div class="rule">一 间 客 栈　·　满 城 人 生</div><h1>长安客栈记<span>归<br>燕</span></h1></div><div class="front">'+
+ root.innerHTML='<div class="cover"><div class="art"></div><div class="rain"></div><div class="frameline"></div><div class="mast"><div class="rule">灯 下 人 间　·　2.0</div><h1>长安客栈记<span>归<br>燕</span></h1></div><div class="front">'+
  (pr?'<div class="saved">'+esc(pr.people[0].name)+' · '+G.date(pr.day,true)+'</div>'+b('load:'+k,'继续掌柜人生','big gold')+b('new','新开一局','big glass'):b('new','开门迎客','big gold'))+
  '<div class="row frontlinks">'+b('saves','存档簿')+'<i></i>'+b('help','怎么玩')+'</div></div></div>';
 }
@@ -129,7 +136,7 @@ function chooseSlot(){
  if(id)edit(id);else pop(()=>['选择新局位置',para('三册都已有故事。选一册开始捏脸，确认开店时才会换掉原存档。')+[1,2,3].map(x=>slotButton(x,'edit')).join('')])
 }
 function edit(id){
- close();setup=true;view='setup';slot=id;
+ pauseClock();s=null;close();setup=true;view='setup';slot=id;
  locks.clear();historyFaces=[];draft={name:'沈小满',inn:'归燕客栈',sex:'女',genes:Object.fromEntries(gKeys.map(k=>[k,0])),seed:rand(),tab:0};
  creator()
 }
@@ -139,8 +146,8 @@ function creator(){
  '<div class="form"><div class="row entry"><input id="name" aria-label="掌柜姓名" maxlength="5" value="'+esc(d.name)+'" placeholder="掌柜姓名"><span class="segments">'+['女','男'].map(v=>b('sex:'+v,v,v===d.sex?'on':'')).join('')+'</span></div>'+
  '<label class="entry row">店名<input id="inn" aria-label="店名" maxlength="8" value="'+esc(d.inn)+'"></label>'+
  '<div class="pills">'+['眉目','五官','发式','衣裳'].map((v,i)=>b('gt:'+i,v,d.tab===i?'picked':'')).join('')+'</div>'+
- groups[d.tab].map(k=>'<div class="gene">'+b('lock:'+k,genes[k]+'<i>'+(locks.has(k)?'◆':'◇')+'</i>',locks.has(k)?'locked':'',false,(locks.has(k)?'解锁':'锁定')+genes[k])+'<div>'+[0,1,2,3,4,5].map(i=>b('gene:'+k+':'+i,swatch(k,i),d.genes[k]===i?'picked':'',false,genes[k]+namesFor(k,d.sex)[i])).join('')+'</div></div>').join('')+
- '<div class="lockhint">轻点 ◇ 锁住喜欢的部分，再换相貌</div><label class="row seed">世界编号 · 可重游<input id="seed" type="text" inputmode="numeric" aria-label="世界编号" maxlength="10" value="'+d.seed+'"></label></div></div><div class="footcreate">'+b('begin','挂起招牌，今日开张','big fill')+'</div></div>';
+ groups[d.tab].map(k=>'<div class="gene '+(L.variants(k)===8?'eight':'')+'">'+b('lock:'+k,genes[k]+'<i>'+(locks.has(k)?'◆':'◇')+'</i>',locks.has(k)?'locked':'',false,(locks.has(k)?'解锁':'锁定')+genes[k])+'<div>'+range(k).map(i=>b('gene:'+k+':'+i,swatch(k,i),d.genes[k]===i?'picked':'',false,genes[k]+namesFor(k,d.sex)[i])).join('')+'</div></div>').join('')+
+ '<div class="lockhint">轻点 ◇ 锁住喜欢的部分，男女各有一套画稿</div><label class="row seed">世界编号 · 可重游<input id="seed" type="text" inputmode="numeric" aria-label="世界编号" maxlength="10" value="'+d.seed+'"></label></div></div><div class="footcreate">'+b('begin','挂起招牌，今日开张','big fill')+'</div></div>';
 }
 function start(){
  let d=draft;slot=Number(slot);if(!d.name.trim()||!d.inn.trim())return toast('给掌柜和客栈取个名字吧');
@@ -150,33 +157,169 @@ function start(){
  if(slots[slot])return confirmBox('将替换第 '+slot+' 册','这会覆盖「'+esc(slots[slot].inn)+'」的本机进度。保留旧故事请先导出存档。',init,'rust');
  init()
 }
-function openGame(){close();setup=false;view='home';filter='全城';feed='全部';batch=36;peopleQuery='';render()}
+function openGame(){G.upgrade(s);Visits.clean(s);close();setup=false;view='home';filter='全城';feed='全部';batch=36;peopleQuery='';render();returnToInn()}
 const tabNames={home:'大堂',rooms:'客房',people:'人情',news:'街谈',books:'账房'};
 function render(keep=false){
  if(!s)return;let y=keep?$('.content')?.scrollTop:0;
- root.innerHTML='<div class="game"><header>'+b('p:0',face(0,43)+'<div class="headtext"><b>'+esc(s.inn)+'</b><small>'+G.date(s.day)+' · '+G.weather(s)+'</small></div>','idcard')+
- '<div class="right">'+b('tab:books','<span>'+icon('coin',15)+s.money+' 文</span><small>声望 '+s.rep+'</small>','purse')+b('saves',icon('menu',22),'square',false,'掌柜菜单')+'</div></header><div class="content" id="'+view+'">'+({home,people,rooms,news,books}[view])()+'</div><nav>'+
+ root.innerHTML='<div class="game '+(view==='home'?'atDesk':'')+'"><header>'+b('p:0',face(0,43)+'<div class="headtext"><b>'+esc(s.inn)+'</b><small>'+G.date(s.day)+' · '+G.weather(s)+'</small></div>','idcard')+
+ '<div class="right">'+b('tab:books','<span>'+icon('coin',15)+s.money+' 文</span><small>声望 '+s.rep+'</small>','purse')+b('saves',icon('menu',22),'square',false,'掌柜菜单')+'</div></header><div class="content" id="'+view+'">'+({home,people,rooms,news,books}[view])()+'</div>'+(view==='home'?desk():'')+'<nav>'+
  Object.entries(tabNames).map(([k,v])=>b('tab:'+k,icon(k,22)+v+(k==='news'&&s.day>(s.seenDay??0)?'<i></i>':''),view===k?'active':'')).join('')+'</nav></div>';
  $('.content').scrollTop=y||0;
 }
-function home(){
- const e=s.event,individuals=e.ids.filter(i=>i>0&&s.people[i]).slice(0,2);
- const row=individuals.map(i=>b('p:'+i,face(i,109)+
- '<div><b>'+n(i)+'</b><small>'+esc(s.people[i].job)+'</small></div>','castrow')).join('');
- const living=G.awake(s);
- return '<div class="lane"><div class="laneInfo">'+label('第 '+(s.day+1)+' 日　·　掌灯')+b('tab:rooms',living.length+' 间在住 '+icon('more',14))+'</div>'+(row?'<div class="actors">'+row+'</div>':'')+'</div><div class="lobby">'+
- '<div class="row eventtitle"><h2>'+esc(e.title)+'</h2>'+label(esc(e.tag),'red')+'</div>'+
- (e.from?'<div class="cause">续 · '+esc(e.from)+'　'+(s.day-e.since)+' 日前的事</div>':'')+
- '<p class="tale">'+mentions(e.text,e.ids)+'</p>'+
- '<div class="choices">'+e.choices.map((c,i)=>action('choice:'+i,esc(c.label),c.cost>s.money?'钱不够 · '+c.cost+' 文':esc(c.hint),i?'pale':'fill',c.cost>s.money)).join('')+'</div>'+
- '<div class="row util">'+b('goals','开店小愿　'+G.goals(s).filter(x=>x[1]).length+'/6')+b('skip',icon('fast',16)+' 托管快进')+'</div>'+
- (s.day===0?'<div class="tip">点头像读生平，选一次便过一夜。攒够 300 文可修西厢。</div>':(s.last?b('last','昨夜 · '+esc(s.last.title)+'　'+value(s.last.delta)+' 文　›','tip'):''))
- +'</div>';
+const M=s=>s.post.inbox;
+const priority=c=>c.kind==='情意'?4:c.isThread?3:c.kind==='托付'?2:1;
+function pickMail(){
+ const box=M(s);
+ return box.slice().sort((x,y)=>priority(y)-priority(x)||x.until-y.until)[0]
 }
+function actors(ids,large=false){
+ const list=[...new Set(ids)].filter(i=>i>0&&s.people[i]).slice(0,large?2:5);
+ return '<div class="'+(large?'actors':'mailFaces')+'">'+list.map(i=>b('p:'+i,face(i,large?109:47)+'<div><b>'+n(i)+'</b>'+(large?'<small>'+esc(s.people[i].job)+'</small>':'')+'</div>','castrow')).join('')+'</div>'
+}
+function desk(){
+ return '<div class="desk">'+b('follow',icon('star',18)+'追人','track')+b('pass:30',icon('fast',17)+'照常开店 · 过一月','month fill')+b('skip',icon('menu',17)+'托管','track')+'</div>'
+}
+function home(){
+ const c=pickMail(),e=c||s.event,tag=c?(c.isThread?(c.step?'续篇':'来信'):c.kind):e.tag;
+ const status=s.city?esc(s.city.title)+'　·　余 '+(s.city.until-s.day)+' 日':'第 '+(s.day+1)+' 日　·　'+(s.day<1?'初掌灯':'长安');
+ let body='<div class="lane"><div class="laneInfo">'+b('weather',label(status))+
+ b('inbox','信匣'+(M(s).length?'　'+M(s).length:'')+icon('more',14))+'</div>'+actors(e.ids,true)+'</div><div class="lobby">'+
+ '<div class="row eventtitle"><h2>'+esc(e.title)+'</h2>'+label(esc(tag),'red')+'</div>'+
+ (e.cause?link('event:'+e.cause,'翻看前因 ›'):e.from?'<div class="cause">续 · '+esc(e.from)+'</div>':'')+
+ '<p class="tale">'+mentions(c?c.body:e.text,e.ids)+'</p>';
+ if(c)body+=action('mail:'+c.ref,'听听来意，回一句',c.until-s.day+' 日内可回','rust')+
+   action('night','慢看一日',esc(s.event.title),'paperDay');
+ else body+='<div class="choices">'+dayOptions(e)+'</div>';
+ return body+'<div class="row util">'+(s.report?b('report','上回手札 ›'):b('help','玩法小笺 ›'))+
+ (M(s).length>1?b('inbox','另有 '+(M(s).length-1)+' 封来信 ›'):b('pass:360','连过一年 ›'))+'</div>'+
+ (s.day===0?'<div class="tip">点画像看过往。托管时，街坊会自己拿主意。</div>':s.last?b('last','昨日 · '+esc(s.last.title)+'　'+value(s.last.delta)+' 文　›','tip'):'')+'</div>'
+}
+function dayOptions(e){return e.choices.map((c,i)=>action('choice:'+i,esc(c.label),c.cost>s.money?'钱不够 · '+c.cost+' 文':esc(c.hint),i?'pale':'fill',c.cost>s.money)).join('')}
+function night(){
+ const e=s.event;
+ return ['慢看一日',actors(e.ids)+head(esc(e.title),label(esc(e.tag),'red'))+(e.cause?link('event:'+e.cause,'翻看前因 ›'):'')+'<p class="tale">'+mentions(e.text,e.ids)+'</p><div class="choices">'+dayOptions(e)+'</div>'+action('pass:1','今日只管开店','不替客人做决定','ghost')]
+}
+function mailRow(c){
+ return b('mail:'+c.ref,face(c.ids[0],45)+'<div class="letterText"><strong>'+esc(c.title)+'</strong><small>'+n(c.ids[0])+' · '+(c.until-s.day)+' 日内可回</small></div>'+label(esc(c.kind),'red')+icon('more',15),'slot letter')
+}
+function inbox(){
+ return ['柜上信匣',(M(s).length?M(s).map(mailRow).join(''):para('暂时没有待回的信。'))+para('信有期限。未回的邀约由对方另作安排，不会替你花钱或许诺。')+action('past','旧信与回音','按时间查看','pale')]
+}
+function mail(no){
+ const c=M(s).find(x=>x.ref===no);
+ if(!c)return ['旧信',eventView(no)[1]];
+ return [c.isThread?'灯下人间 · '+(c.step?'续篇':'初遇'):esc(c.kind)+' · 来信',actors(c.ids)+
+ head(esc(c.title),label('余 '+(c.until-s.day)+' 日','red'))+(c.cause?link('event:'+c.cause,'这封信的前因 ›'):'')+
+ '<p class="tale">'+mentions(c.body,c.ids)+'</p><div class="choices mailChoices">'+
+ c.choices.map((v,k)=>action('answer:'+no+':'+k,esc(v.text),v.cost>s.money?'还需 '+(v.cost-s.money)+' 文':esc(v.hint||''),k?'pale':'fill',v.cost>s.money)).join('')+
+ '</div><div class="row util">'+link('back','先放回匣中')+link('answer:'+no+':-1','让他们自己决定 ›')+'</div>']
+}
+function reply(no,k){
+ const c=Visits.answer(s,no,k);if(!c)return toast('此事已有变化。');
+ Visits.clean(s);save();render();
+ pop(()=>['回音',actors(c.ids.slice(0,3))+head(esc(c.title),c.delta?label(value(c.delta)+' 文','red'):'')+'<p class="tale">'+mentions(c.text,c.ids)+'</p>'+
+ link('event:'+c.ref,'看事情的来龙去脉 ›')+(M(s).length?action('inbox','还有 '+M(s).length+' 封来信','去信匣','pale'):'')+
+ action('dismiss','回大堂',G.date(s.day))],true)
+}
+function weatherSheet(){
+ const v=s.city,seen=s.chronicle.events.filter(e=>e.type==='城事').slice(-6).reverse();
+ return ['长安风物',head(G.date(s.day,true),label(G.weather(s)))+
+ (v?paper(head(esc(v.title),label('还剩 '+(v.until-s.day)+' 日'))+para('近来常见'+v.jobs.map(esc).join('、')+'。每日收支 '+value(v.rate)+' 文。')+link('event:'+v.cause,'看事情的起因 ›')):para('城里风平浪静。花市、汛期与赶考的日子会改变住客和账房收支。'))+
+ s.post.perks.map(x=>numline(esc(x.title)+' · 余 '+(x.until-s.day)+' 日',value(x.rate)+' 文 / 日')).join('')+
+ head('四季里发生的事')+journal(seen)]
+}
+function eventView(no){
+ const e=Almanac.get(s,no);if(!e)return ['旧事',para('这页已经散佚。')];
+ const rootCause=[];let x=e;
+ while(x?.cause&&x.cause<x.no&&rootCause.length<12){
+   x=Almanac.get(s,x.cause);if(x)rootCause.unshift(x)
+ }
+ const next=s.chronicle.events.filter(x=>x.cause===no),c=M(s).find(x=>x.ref===no);
+ return ['来龙去脉',actors(e.ids)+head(G.date(e.day,true),label(esc(e.type),'red'))+
+ '<p class="tale">'+mentions(e.text,e.ids)+'</p>'+(c?action('mail:'+no,'回信','尚可答复'):'')+
+ (rootCause.length?head('前因',label(rootCause.length+' 事'))+journal(rootCause):'')+
+ (next.length?head('后来')+journal(next):para('这件事暂时记到这里。点上方头像，能翻到此人其他经历。'))]
+}
+function history(mode,pg=0,year,month){
+ const arr=s.chronicle.events;
+ const now=Math.floor((s.day+66)/360)+1;
+ year=year??now;month=month||0;
+ const visible=arr.filter((e,idx)=>{
+  if(mode==='past')return ['来信','回音','回访'].includes(e.type);
+  if(mode==='period')return idx>=s.report.first&&idx<s.report.until;
+  const d=e.day+66;
+  return year===0?e.day<0:e.day>=0&&Math.floor(d/360)+1===year&&(!month||Math.floor(d/30)%12+1===month)
+ }).reverse();
+ let selection='';
+ const goto=(p,y=year,mo=month)=>'hist:'+mode+':'+[p,y,mo].join(',');
+ if(mode==='year'){
+  selection='<div class="row yearNav">'+b(goto(0,year-1,0),'‹ 先前','mini',!year)+'<b>'+(year?'第 '+year+' 年':'开店前')+'</b>'+b(goto(0,year+1,0),'以后 ›','mini',year>=now)+'</div>'+
+  (year?'<div class="months">'+['全年','正','二','三','四','五','六','七','八','九','十','冬','腊'].map((name,j)=>b(goto(0,year,j),name,j===month?'fill':'')).join('')+'</div>':'')
+ }
+ const pages=Math.max(1,Math.ceil(visible.length/15));
+ return [mode==='year'?'长安编年录':mode==='period'?'这段日子':'旧信与回音',selection+
+ '<div class="row yearNav">'+b(goto(pg-1),'‹ 较新','txt',pg<=0)+'<small>'+visible.length+' 事 · '+(pg+1)+' / '+pages+'</small>'+b(goto(pg+1),'更早 ›','txt',pg+1>=pages)+'</div>'+
+ journal(visible.slice(pg*15,pg*15+15))+
+ (pg+1<pages?action(goto(pg+1),'再往前翻','下一页','pale'):'')]
+}
+function followers(){
+ const people=s.people.filter(p=>p.id&&p.alive).sort((a,b)=>s.stars.includes(b.id)-s.stars.includes(a.id)||((s.visitors[b.id]||0)-(s.visitors[a.id]||0)));
+ return ['追到下一件大事',para('选一个人，开店等到对方有大事或来信。每次最多走一季，点亮星星的人排在前面。')+people.map(p=>b('track:'+p.id,face(p.id,43)+'<div><b>'+n(p.id)+'</b><small>'+esc(p.job)+' · '+age(p)+' 岁</small></div>'+(s.stars.includes(p.id)?icon('star',17):'')+icon('more',15),'slot')).join('')]
+}
+function report(){
+ const a=s.report,track=a.track,rows=a.rows,stop=a.stop&&Almanac.get(s,a.stop),pending=stop&&M(s).find(c=>c.ref===a.stop);
+ const c=pending||pickMail();
+ const banner='<div class="gazette"><small>'+G.date(a.start,true)+' 起　·　'+a.n+' 日</small><h2>'+(a.offline?'归来手札':track!=null?n(track)+'近况':a.n>=360?'长安岁记':a.n===30?'长安月报':'长安手札')+'</h2><span>收支 '+value(a.delta)+' 文　·　留宿 '+a.vis+' 人夜</span></div>';
+ const kids=s.people.filter(p=>p.born>a.start&&p.born<=a.start+a.n).reverse();
+ const entries=rows.filter(r=>r.no!==a.stop).map(({label:l,no})=>{
+  const e=Almanac.get(s,no);if(!e)return '';
+  const i=e.ids.find(i=>i!==0);
+  return '<section class="clip"><div class="row">'+label(esc(l),l==='因你而起'?'red':'')+link('event:'+no,G.date(e.day)+' · 详情 ›')+'</div><div class="rtext">'+(i?b('p:'+i,face(i,42),'',false,n(i)):'')+'<p>'+mentions(e.text,e.ids)+'</p></div></section>'
+ }).join('');
+ return [stop?'等到一桩事':G.date(s.day,true),banner+
+ (stop?'<div class="cause">'+(pending?'有人专程来找你，已暂停托管。':mentions(stop.text,stop.ids))+link('event:'+stop.no,'查看 ›')+'</div>':track!=null?para(n(track)+'近来没有大事，'+esc(s.people[track].goal)+'，仍是心头的念想。'):'')+
+ (c?mailRow(c):'')+
+ (entries||(stop?'':para('这几日风平浪静，街坊各自忙着生计。')))+
+ '<div class="row util">'+link('period',a.major+' 件大事 · 展开全部 ›')+link('year','历年旧事 ›')+'</div>'+
+ (track!=null&&s.people[track]?.alive?action('track:'+track,'继续追'+n(track),'最多一季'):'')+
+ '<div class="reportAct">'+b('dismiss','回大堂','pale')+b('pass:30','再过一月','fill')+'</div>'+
+ (kids.length?head('城里添丁',label(kids.length+' 人'))+kids.map(p=>action('genes:'+p.id,n(p.id)+(p.parents.includes(0)?' · 自家孩子':''),'看看像谁','pale')).join(''):'')]
+}
+function skipMenu(){
+ const settings=[['heart','有人表白时停下'],['star','关注的人有大事时停下'],['big','有重要托付时停下'],['offline','离线也开店']];
+ return ['托管快进',head('掌柜歇一歇',link('follow','追一个人 ›'))+
+ '<div class="spans">'+[1,7,15,30,90,270,360].map((x,i)=>b('pass:'+x,['一日','七日','半月','一月','一季','九个月','一年'][i],x===30?'fill':'ghost')).join('')+'</div>'+
+ action('silent:360','安静看完一年','不中途暂停','fill')+
+ para('伙计只管吃住。未回的来信到期后，客人自己作主。钱财、感情和秘密由你决定。')+
+ head('替我留意')+settings.map(([k,l])=>b('pref:'+k,'<span>'+l+'</span><i>'+(s.prefs[k]?'开':'关')+'</i>','preference '+(s.prefs[k]?'checked':''))).join('')+
+ para('离线开店默认关闭。开启后，每离开 10 分钟开店一日，每次最多一个月。重新打开本册时结算，遇到勾选的事就暂停。')]
+}
+function pass(days,opts={}){
+ if(turn)return;
+ turn=true;
+ try{
+ const a=G.skip(s,days,opts);
+ s.report={...a,offline:!!opts.offline};delete s.report.news;delete s.report.last;
+ save();close();view='home';render();pop(report)
+ }catch(err){console.error(err);toast('托管中断，请重新读档。')}finally{turn=false}
+}
+function returnToInn(){
+ if(!s||!s.prefs?.offline||!s.restedAt||turn)return;
+ const d=Math.min(30,Math.floor((Date.now()-s.restedAt)/600000));
+ delete s.restedAt;
+ if(d>0)pass(d,{offline:true});else save()
+}
+function pauseClock(){
+ if(s?.prefs?.offline&&s&&!turn&&!s.restedAt){s.restedAt=Date.now();save()}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseClock();else returnToInn()});
+window.addEventListener('pagehide',pauseClock);
+window.addEventListener('pageshow',returnToInn);
+
 function result(last){
  let people=last.ids.filter(i=>i>0);
  return ['打烊 · '+G.date(last.day),'<div class="center"><div class="duo">'+people.map(id=>b('p:'+id,face(id,74),'',false,n(id))).join('')+'</div><h2>'+esc(last.title)+'</h2></div><p class="tale">'+mentions(last.text,last.ids)+'</p>'+
- paper(numline('房钱与饭食','+'+(last.rent+last.food)+' 文')+numline('灯炭与工钱','−'+last.expense+' 文')+numline('今晚的决定',value(last.stories)+' 文')+(last.delta!==last.net+last.stories?numline('其他进出',value(last.delta-last.net-last.stories)+' 文'):'')+numline('打烊余钱',last.balance+' 文 · 声望 '+value(last.rep)))+
+ paper(numline('房钱与饭食','+'+(last.rent+last.food)+' 文')+numline('灯炭与工钱','−'+last.expense+' 文')+(last.extra?numline('时令与人情',value(last.extra)+' 文'):'')+numline('今晚的决定',value(last.stories)+' 文')+(last.delta!==last.net+last.stories?numline('其他进出',value(last.delta-last.net-last.stories)+' 文'):'')+numline('打烊余钱',last.balance+' 文 · 声望 '+value(last.rep)))+
  (last.day===0?para(last.balance>=300?'修西厢的 300 文凑齐了，到「客房」找瓦匠吧。':'修西厢还差 '+(300-last.balance)+' 文，先留两间房照常接客。'):'')+
  (s.logs.some(x=>x.day===s.day&&x.type==='添丁')?action('babies','城里添了新生儿','去看像谁','rust'):'')+
  action('dismiss','迎接新一天',G.date(s.day))];
@@ -193,11 +336,11 @@ function rooms(){
 }
 function books(){
  let q=G.quote(s);
- return '<div class="page">'+head('今日预账',link('goals','开店小愿 ›'))+paper(numline(s.day===0?'房钱与开张礼 6 文':'房钱',q.rent+' 文')+numline(G.menus[s.menu][0],q.food+' 文')+numline('灯炭与工钱','−'+q.expense+' 文')+numline('预计净收 · 未计故事',value(q.net)+' 文'))+
+ return '<div class="page">'+head('今日预账',link('goals','开店小愿 ›'))+paper(numline(s.day===0?'房钱与开张礼 6 文':'房钱',q.rent+' 文')+numline(G.menus[s.menu][0],q.food+' 文')+numline('灯炭与工钱','−'+q.expense+' 文')+(q.extra?numline('时令与人情',value(q.extra)+' 文'):'')+link('weather','近日风物与人情收支 ›')+numline('预计净收 · 未计故事',value(q.net)+' 文'))+
  head('后厨招牌',label('每晚每客一份'))+paper(G.menus.map(([name,desc,cost,add,rep],i)=>{
  const known=s.food.includes(i),sel=s.menu===i;
  return '<div class="dish">'+head(name,sel?label('今夜上桌','red'):b('cook:'+i,known?'换这道':cost+' 文学做','mini',!known&&(s.money<cost||s.rep<rep)))+para(desc)+'<small>每客 ＋'+add+' 文'+(!known?'　需声望 '+rep:'')+'</small></div>'}).join(''))+
- head('收支簿',label('近三十一日'))+paper(s.daily.length?s.daily.map(item=>numline(G.date(item.day)+'　余 '+item.balance+' 文',value(item.delta)+' 文')).join(''):para('打烊后在此查看每日进出。'))+'</div>';
+ head('收支簿',link('skip','托管设置 ›'))+paper(s.daily.length?s.daily.map(item=>numline(G.date(item.day)+'　余 '+item.balance+' 文',value(item.delta)+' 文')).join(''):para('打烊后在此查看每日进出。'))+'</div>';
 }
 function goals(){return ['开店小愿',para('在长安的第 '+(s.day+1)+' 天。小愿达成后，可以继续照看城里人的一生。')+paper(G.goals(s).map(([v,yes])=>numline(v,yes?label('已如愿','red'):'待办')).join(''))+action('tab:books','去账房','看收支','pale')]}
 const pills=(list,cur,cmd)=>'<div class="pills">'+list.map(x=>b(cmd+':'+x,x,cur===x?'picked':'')).join('')+'</div>';
@@ -216,27 +359,13 @@ function people(){
 }
 function journal(arr){
  return arr.length?'<div class="timeline">'+arr.map(x=>'<article><div class="when">'+label(esc(x.type),['添丁','成亲','长成'].includes(x.type)?'red':'')+'<small>'+G.date(x.day,true)+'</small></div><p>'+mentions(x.text,x.ids)+'</p>'+
- (x.type==='添丁'&&x.ids.some(i=>s.people[i].born===x.day)?link('genes:'+x.ids.find(i=>s.people[i].born===x.day),'看看像谁 ›'):'')+'</article>').join('')+'</div>':para('暂时没有新消息。');
+ (x.no?link('event:'+x.no,x.cause?'前因后果 ›':'翻阅此事 ›'):'')+(x.type==='添丁'&&x.ids.some(i=>s.people[i].born===x.day)?link('genes:'+x.ids.find(i=>s.people[i].born===x.day),'看看像谁 ›'):'')+'</article>').join('')+'</div>':para('暂时没有新消息。');
 }
 function news(){
  const logs=s.logs.filter(x=>feed==='全部'||(feed==='关注'?x.ids.some(i=>s.stars.includes(i)):feed==='家事'?['添丁','成亲','离世','长成','承业','家事','姻缘'].includes(x.type):feed==='客栈'?['客房','经营','客栈'].includes(x.type):x.ids.includes(0)));
- return '<div class="page">'+head('长安街谈',label('近 '+s.logs.length+' 事'))+pills(['全部','关注','家事','客栈','与我'],feed,'feed')+journal(logs.slice(0,batch))+(logs.length>batch?action('more','往前翻翻','','pale'):'')+'</div>'
+ return '<div class="page">'+head('长安街谈',link('year','历年旧事 ›'))+'<div class="newsTabs">'+(s.report?b('report','上回手札'):b('weather','城里风物'))+b('inbox','信匣 · '+M(s).length)+b('past','旧信与回音')+'</div>'+pills(['全部','关注','家事','客栈','与我'],feed,'feed')+journal(logs.slice(0,batch))+(logs.length>batch?action('more','往前翻翻','','pale'):'')+'</div>'
 }
-function family(id){
- const p=s.people[id];
- let kin=[],friends=[];
- for(let q of s.people){
-  let j=q.id;if(j===id)continue;
-  let k=p.spouse===j?'伴侣':p.partner===j?'婚约':L.kin(s,id,j);
-  if(k){kin.push([j,k]);continue}
-  const r=s.links[id+':'+j],other=s.links[j+':'+id];
-  let t=r?.debt?'欠 '+r.debt+' 文':other?.debt?'借出 '+other.debt+' 文':r?.love>=15?'心悦':r?.trust<0?'嫌隙':r?.trust>=30?'好友':r?.trust>0?'有交情':'';
-  if(t)friends.push([j,t,r?.trust||0])
- }
- const line=([i,k])=>b('p:'+i,face(i,36)+'<div><b>'+n(i)+'</b><small>'+k+(s.people[i].alive?'':' · 故')+'</small></div>','castrow');
- const list=kin.concat(friends.sort((a,b)=>b[2]-a[2]).slice(0,10));
- return list.length?head('亲眷与往来')+'<div class="relations">'+list.map(line).join('')+'</div>':''
-}
+
 function adoption(id){
  const a=s.people[0],p=s.people[id];
  return a.sex===p.sex||age(a.sex==='女'?a:p)>45||Math.max(age(a),age(p))>62
@@ -244,7 +373,7 @@ function adoption(id){
 function detail(id){
  const p=s.people[id],hero=s.people[0],status=L.status(s,id),star=s.stars.includes(id),r=id?L.rel(s,id,0):{},sp=s.people[p.spouse],due=p.due??sp?.due;
  let text='<div class="identity">'+b('closeup:'+id,face(id,146)+'<span>细看 ＋</span>','enlarge',false,'放大小像')+'<div><div class="row"><h2>'+n(id)+'</h2>'+b('star:'+id,icon('star',21),star?'star yes':'star',false,star?'取消关注':'关注')+'</div><div>'+label(status,'red')+' '+label(esc(p.trait))+'</div><p>'+p.sex+' · '+age(p)+' 岁 · '+esc(p.job)+'</p><small>'+esc(p.alive?(id===0||id===4?s.inn:p.place):'已故')+'　'+(id?p.money:s.money)+' 文</small></div></div>'+
- (p.alive?'<div class="cause">心愿 · '+esc(p.goal)+'</div>':'')+
+ Scrolls.profile(s,id)+(id&&p.alive?action('track:'+id,'追到下一件大事','最多一季','pale'):'')+
  (due!=null?para('家里再过 '+(due-s.day)+' 日就要添人了。'):'')+
  (p.parents.length?action('genes:'+id,p.adopted?'一家人合影':'看看像谁',p.adopted?'收养':'双亲与遗传','pale'):link('genes:'+id,'细看相貌与衣饰 ›'));
  if(id&&p.alive){
@@ -257,11 +386,11 @@ function detail(id){
    }
    if(debt)acts.push(['settle','还 '+debt+' 文']);
    text+='<div class="actions">'+acts.map(([k,t])=>b('act:'+id+':'+k,t,L.reason(s,id,k)?'weak':'pale')).join('')+'</div>';
-   if(acts.some(x=>x[0]==='marry'))text+=para('信任 15 可邀游，信任 40 且倾慕 35 可成亲。');
+   if(acts.some(x=>x[0]==='marry'))text+=para(s.boundaries[id]?'已约定只做朋友。主动邀游可重新表达心意。':'信任 15 可邀游，信任 40 且倾慕 35 可成亲。');
    if(age(p)>=18&&p.spouse==null&&p.partner==null)text+=action('meet:'+id,'邀人拼桌','牵线 · 茶钱 8 文','pale');
    if(G.legal(s,p)&&s.rooms.some(x=>x.level&&x.guest==null)&&!s.rooms.some(x=>x.guest===id))text+=action('invite:'+id,'邀住两晚','需信任 5','pale');
  }
- text+=family(id)+head('生平纪事')+journal(p.history);
+ text+=head('最近的事',link('scroll:'+id+':memo,0','回忆录 ›'))+journal(p.history.slice(0,5));
  return ['人物小传',text]
 }
 function likeness(id){
@@ -270,11 +399,11 @@ function likeness(id){
  let text='<div class="duo family">'+line+'</div>';
  if(age(p)<18)text+=action('grow:'+id,'长大后会是什么模样','预览小像','pale');
  if(p.adopted)return ['一家人',text+para('这孩子由双亲收养，相貌独立生成。')];
- if(parents.length)text+=para('眼鼻眉唇等分别随双亲一方。发式、衣饰沿用家中搭配，幼时会换成适龄装束。');
+ if(parents.length)text+=para('眼鼻眉唇等分别随双亲一方。男女各用自己的画稿，同一特征按孩子的性别呈现，发式、衣饰沿用家中搭配，幼时会换成适龄装束。');
  const table=gKeys.map(k=>{
    const v=p.genes[k],match=parents.filter(i=>s.people[i].genes[k]===v);
    const side=match.length===2?'双亲都有':match.length?n(match[0]):'';
-   return '<div class="geneLine"><span>'+genes[k]+'</span><em>'+namesFor(k,p.sex)[v]+'</em><div>'+[0,1,2,3,4,5].map(i=>'<i class="'+(i===v?'chosen':'')+'"></i>').join('')+'</div><b>'+side+(side?'':'第 '+(v+1)+' 式')+'</b></div>'
+   return '<div class="geneLine"><span>'+genes[k]+'</span><em>'+namesFor(k,p.sex,p.genes.fringe>=3)[v]+'</em><div>'+range(k).map(i=>'<i class="'+(i===v?'chosen':'')+'"></i>').join('')+'</div><b>'+side+(side?'':'第 '+(v+1)+' 式')+'</b></div>'
  }).join('');
  return [parents.length?'看看像谁':'相貌与衣饰',text+paper(table)]
 }
@@ -283,33 +412,18 @@ function slotButton(i,cmd){
  return a?b(cmd+':'+i,portrait(a.people[0],L.age(a,a.people[0]),46)+'<div><b>第 '+i+' 册　'+esc(a.inn)+'</b><small>'+esc(a.people[0].name)+' · '+G.date(a.day,true)+'</small></div>'+label(s&&slot===i?'当前':cmd==='load'?'读档':'选取'),'slot'):action('edit:'+i,'第 '+i+' 册 · 空白','开新局','pale')
 }
 function saves(){
- return ['掌柜菜单 · 绘卷版',(s?'<div class="row">'+label('世界编号 '+s.origin)+label('第 '+(s.day+1)+' 日','red')+'</div>':'')+
+ return ['灯下人间 · 2.0',(s?'<div class="row">'+label('世界编号 '+s.origin)+label('第 '+(s.day+1)+' 日','red')+'</div>':'')+
  para('每次行动自动保存到当前浏览器。清除网站数据可能丢失进度，请定期导出。')+
  [1,2,3].map(i=>slotButton(i,'load')).join('')+
- (s?action('export','导出本册存档','保存文件','pale'):'')+action('import','从文件恢复存档','需空白册','pale')+
+ (s?action('skip','托管与离线开店','偏好设置','pale'):'')+(s?action('export','导出本册存档','保存文件','pale'):'')+action('import','从文件恢复存档','需空白册','pale')+
  action('help','玩法小笺','','pale')+(s?action('new','新开一局','重游长安')+action('title','回到封面','','ghost'):'')];
 }
 function help(){
- return ['玩法小笺',head('梳妆与画像')+para('捏脸时点◇可以锁住一项，换相貌时保留它。上一张可以撤回。人情册可切换大图或三列，点进小传后再点画像即可放大。')+head('点一次，过一夜')+para('进大堂，读今晚的事，选一种做法就会打烊。点人名可以翻小传，再关掉小传继续选。退出游戏时，时间会停下。')+
- head('城里人也有自己的打算')+para('在「人情」点星关注，去「街谈」看近况。信任 15 可邀游，信任 40、倾慕 35 后，双方若都单身且没有婚约，就能成亲。成亲后在伴侣小传里商量添丁。')+
- head('去看看谁家的孩子')+para('大堂底部可托管 15 日。再到「人情 → 孩童」点进小传，看看孩子哪处像谁。孩子会长大，成年后也有自己的生活。')+
- head('让客栈热闹起来')+para('攒够 300 文可以修西厢。客房有空位时，可邀信任达到 5 的熟人小住。账房能学新菜，客房能翻旧住簿。')+
- head('重逢要靠缘分')+para('每次新开局会抽取新的世界编号。想换种选法就用原编号再开一册。试试编号 3 和 24 的第一晚，同一张桌，藏着不同的旧事。')+
- action('back','记下了')];
-}
-const skipMenu=()=>['托管快进',para('交给伙计接待，他会从不花钱的选项里挑一个。选择会留下后果，街坊也照常过日子。')+[1,7,15,30,90,270,360].map((x,i)=>action('pass:'+x,['一晚','七日','半个月','一个月','一季','九个月','一年'][i],x+' 日',x===15?'fill':'pale')).join('')];
-function pass(days){
- if(turn)return;
- turn=true;
- try{
- let ans=G.skip(s,days);
- save(); close();view='home';render();
- const kids=s.people.filter(p=>p.born>s.day-days&&p.born<=s.day).reverse();
- pop(()=>['一转眼，过了 '+days+' 日',paper(numline('留宿人次 · 按晚计',ans.vis)+numline('钱匣进出',value(ans.delta)+' 文')+numline('客栈声望',value(ans.rep)))+
- (kids.length?head('城里添丁')+kids.slice(0,6).map(p=>action('genes:'+p.id,n(p.id)+(p.parents.includes(0)?' · 自家孩子':''),'看看像谁','rust')).join(''):'')+
- action('dismiss','回到大堂',G.date(s.day,true))+
- (ans.news.length?'<br>'+head('近来的大事')+journal(ans.news):'')+action('tab:news','翻看街谈','','pale')]);
- }catch{toast('托管中断，请重新读档。')}finally{turn=false}
+ return ['灯下人间 · 玩法小笺',head('灯下有信，城里有人')+para('大堂里想回的信就点开，信匣可以查看其余来信。回复本身不走时间。若错过了，对方会自己另作打算。点「慢看一日」可亲自决定当晚的小事。')+
+ head('把客栈交给伙计')+para('点「过一月」看精选手札。想让它在表白、重要托付或关注的人出大事时停下，就打开「托管」。还可选择安静看完一年、离线开店。默认关页就停。')+
+ head('想知道后来呢')+para('点名字或画像看回忆录、关系网、家族谱。星标会让手札优先提到他。「追人」最多等一季。街谈可按年、月查大事，点开一件看前因后果。')+
+ head('结伴与成家')+para('双方成年、无亲缘且单身时，信任 15 可邀游，信任 40 且倾慕 35 可成亲。向你表白时可以只做朋友。婚后在伴侣小传商量添丁或收养。亲生孩子分项随机继承外貌，点「看看像谁」可对照双亲。')+
+ head('经营与重游')+para('300 文修西厢。账房学新菜，客房看住簿。开局点 ◇ 可锁住喜欢的容貌，世界编号相同能重游同一座长安。三本存档保存在本浏览器，建议定期导出。')+action('back','记下了')];
 }
 function meetings(i){
  const p=s.people[i],list=s.people.filter(q=>q.id&&q.spouse==null&&q.partner==null&&L.eligible(s,i,q.id));
@@ -329,11 +443,11 @@ function pair(i,j){
   for(const r of [ab,ba]){r.trust=Math.min(100,r.trust+9);if(spark)r.love=Math.min(100,r.love+13)}
   text=a.name+'和'+b.name+(spark?'相谈甚欢。散席时，一人走出门又折了回来，问另一人明日还来不来。':'各说了一段从前的趣事。临走时，彼此留了拜帖。');
  }
- L.log(s,[i,j,0],text,'人情');save();stack.pop();showLayer();refresh();pop(()=>['一壶茶的工夫','<div class="duo">'+face(i,88)+face(j,88)+'</div><p class="tale">'+mentions(text,[i,j])+'</p>'+action('back','记下这次相遇')])
+ L.log(s,[i,j,0],text,'牵线',s.day,{impact:true,major:true});save();stack.pop();showLayer();refresh();pop(()=>['一壶茶的工夫','<div class="duo">'+face(i,88)+face(j,88)+'</div><p class="tale">'+mentions(text,[i,j])+'</p>'+action('back','记下这次相遇')])
 }
 function doAct(id,k){
  const why=L.reason(s,id,k);if(why)return toast(why);
- const go=()=>{const reply=L.act(s,id,k);if(k==='marry'&&!s.stars.includes(id))s.stars.push(id);save();refresh();toast(reply,3400)};
+ const go=()=>{const reply=L.act(s,id,k);Visits.clean(s);if(k==='marry'&&!s.stars.includes(id))s.stars.push(id);save();refresh();toast(reply,3400)};
  if(k==='marry')confirmBox('结为伴侣','与'+n(id)+'成亲，花 80 文摆一桌喜酒。',go,'rust');
  else if(k==='child')confirmBox('家里添人',adoption(id)?'到慈幼院申请收养，约 48 天后接孩子回家。收养的孩子会有自己的长相。':'和'+n(id)+'商量添一个孩子，约 270 天后降生。',go);
  else go();
@@ -347,12 +461,12 @@ function restore(){
  const input=document.createElement('input');input.type='file';input.accept='.json,application/json';
  input.onchange=async()=>{
   try{
-   const file=input.files[0];if(!file||file.size>16777216)throw Error();
+   const file=input.files[0];if(!file||file.size>67108864)throw Error();
    const st=await file.text();if(/[<>]/.test(st))throw Error();
    const data=JSON.parse(st,(k,v)=>{if(['__proto__','constructor','prototype'].includes(k)||typeof v==='string'&&/[<>"&]/.test(v))throw Error();return v});
-   if(data.format!==1||!Number.isSafeInteger(data.day)||!Number.isSafeInteger(data.origin)||typeof data.inn!=='string'||!data.people.every((p,j)=>p.id===j&&p.history&&p.genes&&Array.isArray(p.parents)&&p.parents.every(id=>data.people[id])&&gKeys.every(k=>Number.isInteger(p.genes[k])&&p.genes[k]>=0&&p.genes[k]<=5))||!Array.isArray(data.stars)||!data.event.choices.length||data.rooms.length!==3)throw Error();
+   if(data.format!==1||!Number.isSafeInteger(data.day)||!Number.isSafeInteger(data.origin)||typeof data.inn!=='string'||!data.people.every((p,j)=>p.id===j&&p.history&&p.genes&&Array.isArray(p.parents)&&p.parents.every(id=>data.people[id])&&gKeys.every(k=>Number.isInteger(p.genes[k])&&p.genes[k]>=0&&p.genes[k]<L.variants(k)))||!Array.isArray(data.stars)||!data.event.choices.length||data.rooms.length!==3)throw Error();
    G.skip(structuredClone(data),1);
-   confirmBox('恢复第 '+i+' 册','在空白册恢复「'+esc(data.inn)+'」第 '+(data.day+1)+' 日的进度。',()=>{slot=i;s=data;save();openGame()});
+   confirmBox('恢复第 '+i+' 册','在空白册恢复「'+esc(data.inn)+'」第 '+(data.day+1)+' 日的进度。',()=>{pauseClock();slot=i;s=data;delete s.restedAt;openGame();save()});
   }catch{toast('请选本游戏导出的完整 JSON 存档。')}
  };input.click();
 }
@@ -368,9 +482,9 @@ document.addEventListener('click',e=>{
   case 'yes':{let f=m.confirm;stack.pop();showLayer();return f()}
   case 'new':close();return chooseSlot();
   case 'saves':return pop(saves);
-  case 'load':s=slots[i];slot=i;save();return openGame();
+  case 'load':if(s&&slot!==i)pauseClock();s=slots[i];slot=i;openGame();save();return;
   case 'edit':return edit(i);
-  case 'title':return title();
+  case 'title':pauseClock();return title();
   case 'help':return pop(help);
   case 'export':return download();
   case 'import':return restore();
@@ -384,7 +498,7 @@ document.addEventListener('click',e=>{
    if(k==='dice'||k==='gene'||k==='sex'){
     historyFaces.push({sex:draft.sex,genes:{...draft.genes}});if(historyFaces.length>25)historyFaces.shift()
    }
-   if(k==='dice')for(let x of gKeys)if(!locks.has(x))draft.genes[x]=rand()%6;
+   if(k==='dice')for(let x of gKeys)if(!locks.has(x))draft.genes[x]=rand()%L.variants(x);
    if(k==='sex')draft.sex=a;
    if(k==='gt')draft.tab=i;
    if(k==='gene')draft.genes[a]=+t;
@@ -393,12 +507,26 @@ document.addEventListener('click',e=>{
   case 'tab':return toTab(a);
   case 'choice':{
    if(s.event.choices[i].cost>s.money)return;
-   const last=G.end(s,i);save();render();return pop(()=>result(last))
+   const last=G.end(s,i);save();close();render();return pop(()=>result(last))
   }
   case 'last':return pop(()=>result(s.last));
   case 'goals':return pop(goals);
   case 'skip':return pop(skipMenu);
   case 'pass':return pass(i);
+  case 'silent':return pass(i,{silent:true});
+  case 'weather':return pop(weatherSheet);
+  case 'night':return pop(night);
+  case 'mail':return pop(()=>mail(i));
+  case 'answer':return reply(i,+t);
+  case 'inbox':return pop(inbox);
+  case 'pref':s.prefs[a]=!s.prefs[a];save();return refresh();
+  case 'follow':return pop(followers);
+  case 'track':if(s.people[i]?.alive)return pass(90,{track:i});return;
+  case 'report':if(s.report)return pop(report);return;
+  case 'event':return pop(()=>eventView(i));
+  case 'period':case 'past':case 'year':return pop(()=>history(k));
+  case 'hist':{const [p,y,mo]=t.split(',').map(Number);return pop(()=>history(a,p,y,mo),true)}
+  case 'scroll':case 'flip':{const [mode,pg]=t.split(',');return pop(()=>['人物志',Scrolls.render(s,i,mode,+pg||0)],k==='flip')}
   case 'babies':filter='孩童';peopleQuery='';return toTab('people');
   case 'grid':large=!large;return render();
   case 'p':return pop(()=>detail(i));
